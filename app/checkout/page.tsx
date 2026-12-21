@@ -146,6 +146,31 @@ export default function CheckoutPage() {
     }))
   }, [profile, user]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Signed-in customers are recognised by the server only through this header.
+  const jsonHeaders = async (): Promise<Record<string, string>> => {
+    const h: Record<string, string> = { 'Content-Type': 'application/json' }
+    if (!user) return h
+    try {
+      const { supabase } = await import('@/lib/supabase')
+      const { data: { session } } = await supabase.auth.getSession()
+      if (session?.access_token) h.Authorization = `Bearer ${session.access_token}`
+    } catch { /* guest pricing */ }
+    return h
+  }
+
+  // Swiping back from Stripe restores this page from the browser's page cache
+  // with the buttons still locked. Unlock them and re-quote.
+  useEffect(() => {
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return
+      setStripeLoading(false)
+      setSubmitting(false)
+      if (step === 'payment') fetchQuote()
+    }
+    window.addEventListener('pageshow', onPageShow)
+    return () => window.removeEventListener('pageshow', onPageShow)
+  }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const fetchQuote = async () => {
     const generation = ++quoteGeneration.current
     setQuoteLoading(true)
@@ -162,8 +187,13 @@ export default function CheckoutPage() {
         }
         localStorage.removeItem('obs-card-session')
       }
-      const res = await fetch('/api/orders/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: quoteRequest })
+      const res = await fetch('/api/orders/quote', { method: 'POST', headers: await jsonHeaders(), body: quoteRequest })
       const data = await res.json()
+      if (res.status === 409 && data.code === 'VOUCHER_INVALID') {
+        // Drop the voucher; quoteRequest changes and a fresh quote follows.
+        if (generation === quoteGeneration.current) { setVoucherApplied(null); setVoucherError(t('voucherNoLongerValid')) }
+        return
+      }
       if (!res.ok || typeof data.total !== 'number') throw new Error('Quote unavailable')
       if (generation !== quoteGeneration.current) return
       setServerQuote(data)
@@ -246,7 +276,7 @@ export default function CheckoutPage() {
       }
       const res = await fetch('/api/checkout/stripe', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await jsonHeaders(),
         body: JSON.stringify({
           customer_name: [form.firstName, form.lastName].filter(Boolean).join(' '),
           customer_phone: form.phone,
@@ -309,7 +339,7 @@ export default function CheckoutPage() {
       // Reserve stock and save all order lines before showing any QR or bank details.
       const res = await fetch('/api/orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await jsonHeaders(),
         body: JSON.stringify({
           customer_name: [form.firstName, form.lastName].filter(Boolean).join(' '),
           customer_phone: form.phone,

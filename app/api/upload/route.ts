@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-server'
 import { rateLimit } from '@/lib/rate-limit'
+import { requireAdmin } from '@/lib/admin-auth'
 
 export const runtime = 'nodejs'
 export const maxDuration = 30
@@ -45,7 +46,9 @@ async function getAuthUser(req: NextRequest) {
   }
 }
 
-const ALLOWED_BUCKETS = ['payment-slips', 'book-images'] as const
+// Payment slips go through /api/upload-slip, which checks the order. This
+// route only takes admin book images.
+const ALLOWED_BUCKETS = ['book-images'] as const
 type AllowedBucket = typeof ALLOWED_BUCKETS[number]
 
 export async function POST(req: NextRequest) {
@@ -54,12 +57,13 @@ export async function POST(req: NextRequest) {
 
   const user = await getAuthUser(req)
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await requireAdmin(req))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   try {
     const formData = await req.formData()
     const file = formData.get('file') as File
     const orderId = formData.get('order_id') as string
-    const rawBucket = formData.get('bucket') as string || 'payment-slips'
+    const rawBucket = formData.get('bucket') as string || 'book-images'
 
     // Strict whitelist: reject any bucket not explicitly allowed.
     if (!(ALLOWED_BUCKETS as readonly string[]).includes(rawBucket)) {
@@ -160,14 +164,6 @@ export async function POST(req: NextRequest) {
       const { data: { publicUrl } } = supabaseAdmin.storage
         .from(bucket)
         .getPublicUrl(fileName)
-
-      // Update order with slip URL if it's a payment slip
-      if (bucket === 'payment-slips' && orderId) {
-        await supabaseAdmin
-          .from('orders')
-          .update({ slip_url: publicUrl, payment_status: 'uploaded' })
-          .eq('id', orderId)
-      }
 
       return NextResponse.json({ url: publicUrl })
     }

@@ -433,6 +433,8 @@ export const TX: Record<string, Record<Lang, string>> = {
   paymentDetails: { en: 'Payment details', th: 'รายละเอียดการชำระเงิน' },
   voucherAmountLabel: { en: 'Voucher discount', th: 'ส่วนลด' },
 
+  voucherNoLongerValid: { en: 'This voucher no longer applies to your order, so we removed it.', th: 'โค้ดส่วนลดนี้ใช้กับคำสั่งซื้อนี้ไม่ได้แล้ว เราจึงนำออกให้' },
+  cancelOrderFailed: { en: 'We could not cancel this order. Please refresh the page or message us.', th: 'ยกเลิกคำสั่งซื้อนี้ไม่สำเร็จ ลองรีเฟรชหน้านี้หรือทักมาหาเราได้เลย' },
   cardLineLimit: { en: 'Please reduce your cart to at most 100 lines including shipping.', th: 'กรุณาลดรายการในตะกร้าให้ไม่เกิน 100 รายการ รวมค่าจัดส่ง' },
   checkoutChooseCondition: { en: 'Please choose a condition.', th: 'กรุณาเลือกสภาพหนังสือ' },
   slipOrderClosed: { en: 'This order is closed and cannot accept payment slips.', th: 'คำสั่งซื้อนี้ปิดแล้ว ไม่สามารถอัปโหลดสลิปได้' },

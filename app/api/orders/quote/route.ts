@@ -79,6 +79,9 @@ export async function POST(req: NextRequest) {
       currency: 'THB',
     })
   } catch (err) {
+    if (err instanceof Error && err.message === 'Voucher no longer valid') {
+      return NextResponse.json({ error: err.message, code: 'VOUCHER_INVALID' }, { status: 409 })
+    }
     console.error('[api/orders/quote] failed:', err)
     return NextResponse.json({ error: 'Could not compute total' }, { status: 500 })
   }

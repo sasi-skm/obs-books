@@ -504,13 +504,16 @@ export default function AccountPage() {
       const { data: { session } } = await supabase.auth.getSession()
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
       if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`
-      await fetch(`/api/orders/${orderId}`, {
+      const res = await fetch(`/api/orders/${orderId}`, {
         method: 'PATCH',
         headers,
         body: JSON.stringify({ action: 'cancel' }),
       })
+      if (!res.ok) throw new Error('cancel failed')
       setOrders(prev => prev.map(o => o.id === orderId ? { ...o, order_status: 'cancelled' } : o))
-    } catch {}
+    } catch {
+      window.alert(t('cancelOrderFailed'))
+    }
     setCancellingOrder(null)
     setCancelConfirmId(null)
   }

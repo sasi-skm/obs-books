@@ -1,4 +1,4 @@
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { DEFAULT_BOOK_WEIGHT, COUNTRY_ZONES, getShippingRate, thbToUsd, type CardQuote } from '@/lib/shipping'
@@ -42,6 +42,10 @@ export type ServerLine = {
  */
 export async function getAuthedUser(): Promise<{ id: string; email: string | null } | null> {
   try {
+    // The browser keeps its Supabase session in localStorage, not cookies, so
+    // checkout sends the access token as a Bearer header. Cookies stay as a
+    // fallback for any cookie-based session.
+    const bearer = headers().get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]
     const cookieStore = cookies()
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -54,7 +58,7 @@ export async function getAuthedUser(): Promise<{ id: string; email: string | nul
         },
       },
     )
-    const { data, error } = await supabase.auth.getUser()
+    const { data, error } = bearer ? await supabase.auth.getUser(bearer) : await supabase.auth.getUser()
     if (error || !data.user) return null
     return { id: data.user.id, email: data.user.email ?? null }
   } catch {
