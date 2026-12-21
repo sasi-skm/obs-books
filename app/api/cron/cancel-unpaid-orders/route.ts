@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
   }
 
   const { supabaseAdmin } = await import('@/lib/supabase-server')
-  const { restoreStock } = await import('@/lib/restore-stock')
+  const { releaseCheckoutOrder, expireCardCheckout } = await import('@/lib/restore-stock')
 
   const cutoff = new Date(Date.now() - WINDOW_HOURS * 60 * 60 * 1000).toISOString()
 
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
     // 1. Find candidates
     const { data: candidates, error: fetchError } = await supabaseAdmin
       .from('orders')
-      .select('id, order_number, customer_name, customer_email, customer_phone, total_amount, currency, created_at, items:order_items(id, book_id, title, price, condition, quantity)')
+      .select('id, order_number, customer_name, customer_email, customer_phone, total_amount, currency, payment_method, stripe_session_id, created_at, items:order_items(id, book_id, title, price, condition, quantity)')
       .eq('payment_status', 'pending')
       .eq('order_status', 'new')
       .lt('created_at', cutoff)
@@ -74,46 +74,14 @@ export async function GET(req: NextRequest) {
     for (const order of orders) {
       try {
         const items = order.items || []
-        const cancelledItemsJson = items.map((it: OrderRow) => ({
-          book_id: it.book_id,
-          title: it.title,
-          price: it.price * (Number(it.quantity) || 1),
-          reason: 'auto-cancelled: no payment received within 24 hours',
-        }))
-
-        // a. Mark the order cancelled
-        const { error: updateError } = await supabaseAdmin
-          .from('orders')
-          .update({
-            order_status: 'cancelled',
-            cancelled_items: cancelledItemsJson,
-          })
-          .eq('id', order.id)
-
-        if (updateError) {
-          failures.push({ orderNumber: order.order_number, reason: updateError.message })
+        if (order.payment_method === 'stripe') {
+          if (!order.stripe_session_id) throw new Error('Missing Stripe session: manual reconciliation required')
+          await expireCardCheckout(supabaseAdmin, order.stripe_session_id)
+          processed++
           continue
         }
-
-        // b. Restore stock
-        try {
-          const result = await restoreStock(
-            supabaseAdmin,
-            items.map((it: OrderRow) => ({
-              book_id: it.book_id,
-              condition: it.condition,
-              quantity: it.quantity,
-            })),
-          )
-          totalRestored += result.restoredCount
-          if (result.failures.length > 0) {
-            console.error('[cron/cancel-unpaid-orders] partial stock restore for', order.order_number, result.failures)
-          }
-        } catch (restoreErr) {
-          console.error('[cron/cancel-unpaid-orders] restoreStock threw for', order.order_number, restoreErr)
-          // Don't fail the whole order on stock restore issues — the row
-          // is already marked cancelled, which is the important part.
-        }
+        if (!await releaseCheckoutOrder(supabaseAdmin, order.id, 'No payment received within 24 hours')) continue
+        totalRestored += items.reduce((sum: number, item: OrderRow) => sum + (Number(item.quantity) || 1), 0)
 
         // c. Email the customer if we have an address
         if (order.customer_email) {

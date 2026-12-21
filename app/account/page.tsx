@@ -1,5 +1,8 @@
 'use client'
 
+import { useLang } from '@/components/layout/LanguageContext'
+import { formatOrderTotal } from '@/lib/shipping'
+
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -212,6 +215,7 @@ function InlineReviewForm({
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function AccountPage() {
+  const { t } = useLang()
   const router = useRouter()
   const { user, profile, loading, refreshProfile, removeFromWishlist } = useAuth()
   const { addItem } = useCart()
@@ -691,7 +695,8 @@ export default function AccountPage() {
                       </div>
                     )}
                     {/* Payment instructions for unpaid orders */}
-                    {order.payment_status === 'pending' && (
+                    {order.payment_method === 'stripe' && order.payment_status === 'pending' && order.order_status === 'new' && <div className="p-4 border border-sand mb-4"><p>{t('cardPaymentIncomplete')}</p><p className="text-sm my-2">{t('cardRecoveryBody')}</p><Link href="/checkout" className="text-sage underline">{t('returnToCheckout')}</Link>{order.items?.map(item => <Link key={item.id} href={`/book/${item.book_id}`} className="block text-sage underline mt-2">{item.title}</Link>)}</div>}
+                    {order.payment_method !== 'stripe' && order.payment_status === 'pending' && (
                       <div className="mt-3 mb-1 p-4 border border-sand rounded-sm" style={{ background: '#fdf8f2' }}>
                         <p className="font-jost text-xs uppercase tracking-widest mb-3" style={{ color: '#9b4a2a' }}>
                           ⚠ Payment Required
@@ -700,7 +705,7 @@ export default function AccountPage() {
                           <div className="text-center">
                             <p className="font-jost text-xs text-ink-muted mb-1">PromptPay — ศศิวิมล แก้วกมล</p>
                             <p className="font-cormorant text-base font-semibold text-bark mb-3">
-                              Amount: ฿{order.total_amount.toLocaleString()}
+                              Amount: {formatOrderTotal(order)}
                             </p>
                             <Image src={PROMPTPAY_QR} alt="PromptPay QR" width={180} height={180} className="mx-auto mb-2" />
                             <p className="font-jost text-xs text-ink-muted">Scan with your banking app to pay</p>
@@ -708,7 +713,7 @@ export default function AccountPage() {
                         ) : (
                           <div className="space-y-3">
                             <p className="font-cormorant text-base font-semibold text-bark">
-                              Amount: ฿{order.total_amount.toLocaleString()}
+                              Amount: {formatOrderTotal(order)}
                             </p>
                             <div className="text-sm space-y-1">
                               <p className="font-jost font-semibold text-ink text-xs">KBank / กสิกรไทย</p>
@@ -780,7 +785,7 @@ export default function AccountPage() {
                           )
                         )}
                       </div>
-                      <span className="font-cormorant text-base font-semibold text-ink">฿{order.total_amount.toLocaleString()}</span>
+                      <span className="font-cormorant text-base font-semibold text-ink">{formatOrderTotal(order)}</span>
                     </div>
                   </div>
                 ))}
@@ -833,7 +838,7 @@ export default function AccountPage() {
                     )}
                     <div className="flex items-center justify-between pt-2 border-t border-sand">
                       <div className="flex-1" />
-                      <span className="font-cormorant text-base font-semibold text-ink">฿{order.total_amount.toLocaleString()}</span>
+                      <span className="font-cormorant text-base font-semibold text-ink">{formatOrderTotal(order)}</span>
                     </div>
 
                     {/* Reviews section */}

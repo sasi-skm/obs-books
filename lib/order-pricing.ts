@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { DEFAULT_BOOK_WEIGHT } from '@/lib/shipping'
+import { DEFAULT_BOOK_WEIGHT, COUNTRY_ZONES, getShippingRate, thbToUsd, type CardQuote } from '@/lib/shipping'
 
 /**
  * Server-side order pricing, shared by /api/orders (writes the order)
@@ -71,6 +71,9 @@ export async function buildServerLines(
   supabaseAdmin: SupabaseClient,
   items: IncomingItem[],
 ): Promise<{ lines: ServerLine[] } | { error: string; status: number }> {
+  if (!Array.isArray(items) || items.length > 100 || items.some(i => !i || typeof i.book_id !== 'string' || (i.quantity !== undefined && (!Number.isFinite(i.quantity) || i.quantity > 100)))) {
+    return { error: 'Invalid cart quantities', status: 400 }
+  }
   const bookIds = Array.from(new Set(items.map(i => i.book_id).filter(Boolean)))
   if (bookIds.length === 0) return { error: 'No valid book ids in cart', status: 400 }
 
@@ -87,6 +90,7 @@ export async function buildServerLines(
   const booksById = new Map(books.map(b => [b.id, b]))
   const lines: ServerLine[] = []
 
+  const remaining = new Map<string, number>()
   for (const item of items) {
     const book = booksById.get(item.book_id)
     if (!book) return { error: `Book not found: ${item.book_id}`, status: 400 }
@@ -111,9 +115,15 @@ export async function buildServerLines(
       const cc = (book.condition_copies as Record<string, number>)[condition]
       if (typeof cc === 'number') available = cc
     }
-    if (available < qty) {
+    const totalKey = `${book.id}:total`
+    const conditionKey = `${book.id}:${condition || ''}`
+    const totalRemaining = remaining.get(totalKey) ?? Number(book.copies)
+    const conditionRemaining = remaining.get(conditionKey) ?? available
+    if (totalRemaining < qty || conditionRemaining < qty) {
       return { error: `Only ${available} copy/copies of "${book.title}" left`, status: 409 }
     }
+    remaining.set(totalKey, totalRemaining - qty)
+    if (conditionKey !== totalKey) remaining.set(conditionKey, conditionRemaining - qty)
 
     lines.push({
       book_id: book.id,
@@ -144,37 +154,64 @@ export async function resolveVoucherDiscount(
   subtotal: number,
 ): Promise<{ discount: number; voucherId: string | null }> {
   if (!voucherId || !email) return { discount: 0, voucherId: null }
+  email = email.trim().toLowerCase()
 
-  const { data: voucher } = await supabaseAdmin
+  const { data: voucher, error: voucherError } = await supabaseAdmin
     .from('vouchers')
     .select('id, discount_percent, minimum_order, first_order_only, active')
     .eq('id', voucherId)
     .eq('active', true)
     .single()
 
+  if (voucherError && voucherError.code && voucherError.code !== 'PGRST116') throw voucherError
   if (!voucher) return { discount: 0, voucherId: null }
   if (subtotal < Number(voucher.minimum_order || 0)) return { discount: 0, voucherId: null }
 
   if (voucher.first_order_only) {
-    const { data: prev } = await supabaseAdmin
+    const { data: prev, error: previousError } = await supabaseAdmin
       .from('orders')
       .select('id')
       .eq('customer_email', email)
       .neq('order_status', 'cancelled')
       .limit(1)
+    if (previousError) throw previousError
     if (prev && prev.length > 0) return { discount: 0, voucherId: null }
   }
 
-  const { data: used } = await supabaseAdmin
+  const { data: used, error: usageError } = await supabaseAdmin
     .from('voucher_uses')
     .select('id')
     .eq('voucher_id', voucher.id)
     .eq('email', email)
     .limit(1)
+  if (usageError) throw usageError
   if (used && used.length > 0) return { discount: 0, voucherId: null }
 
-  const discount = Math.floor((subtotal * Number(voucher.discount_percent)) / 100)
+  const percent = Number(voucher.discount_percent)
+  if (!Number.isFinite(percent) || percent <= 0 || percent > 100) return { discount: 0, voucherId: null }
+  const discount = Math.min(subtotal, Math.floor((subtotal * percent) / 100))
   return { discount, voucherId: voucher.id }
+}
+
+/** The same minor-unit quote feeds the summary, pay button and Stripe session. */
+export async function buildCardQuote(
+  db: SupabaseClient, lines: ServerLine[], country: string, email: string,
+  voucherId: string | null, dhlAccount?: string,
+): Promise<CardQuote> {
+  if (country !== 'TH' && COUNTRY_ZONES[country] === undefined) throw new Error('Unsupported destination')
+  const currency = country === 'TH' ? 'THB' : 'USD'
+  const subtotalThb = lines.reduce((sum, line) => sum + line.price * line.quantity, 0)
+  const voucher = await resolveVoucherDiscount(db, voucherId, email.trim().toLowerCase(), subtotalThb)
+  if (voucherId && !voucher.voucherId) throw new Error('Voucher no longer valid')
+  const unit_amounts = lines.map(line => currency === 'THB' ? Math.round(line.price * 100) : Math.round(thbToUsd(line.price) * 100))
+  const subtotal = lines.reduce((sum, line, i) => sum + unit_amounts[i] * line.quantity, 0)
+  const rate = currency === 'USD' ? getShippingRate(country, lines.reduce((sum, l) => sum + l.weight_grams * l.quantity, 0)) : 0
+  if (rate === null) throw new Error('No shipping rate')
+  const shipping = currency === 'USD' && !dhlAccount?.trim() ? Math.round(rate * 100) : 0
+  const voucher_discount = Math.min(subtotal, currency === 'THB' ? voucher.discount * 100 : Math.round(thbToUsd(voucher.discount) * 100))
+  const total = subtotal + shipping - voucher_discount
+  const key = JSON.stringify({ country, email: email.trim().toLowerCase(), dhl: dhlAccount?.trim() || '', lines: lines.map((l, i) => [l.book_id, l.condition, l.quantity, unit_amounts[i]]), shipping, voucher: voucher.voucherId, voucher_discount, total })
+  return { currency, subtotal, shipping, voucher_discount, voucher_id: voucher.voucherId, total, unit_amounts, key }
 }
 
 /**

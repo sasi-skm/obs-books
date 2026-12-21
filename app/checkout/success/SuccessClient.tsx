@@ -5,20 +5,8 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useCart } from '@/components/cart/CartContext'
 import { useLang } from '@/components/layout/LanguageContext'
+import { formatOrderTotal, trackPurchaseOnce } from '@/lib/shipping'
 import type { SuccessPayload } from './page'
-
-function formatMoney(cents: number, currency: string): string {
-  // Stripe always reports amounts in the smallest unit. Divide by 100 to
-  // get baht/dollars. THB renders without decimals (whole baht); USD
-  // renders with two.
-  if (currency === 'THB') {
-    return `฿${Math.round(cents / 100).toLocaleString()}`
-  }
-  if (currency === 'USD') {
-    return `$${(cents / 100).toFixed(2)}`
-  }
-  return `${(cents / 100).toFixed(2)}`
-}
 
 export default function SuccessClient({ payload }: { payload: SuccessPayload }) {
   const { lang, t } = useLang()
@@ -31,6 +19,8 @@ export default function SuccessClient({ payload }: { payload: SuccessPayload }) 
   // and we don't want to wipe it on a stale URL revisit.
   useEffect(() => {
     if (payload.kind === 'paid') {
+      trackPurchaseOnce(payload.orderNumber, payload.totalCents / 100, payload.currency)
+      try { localStorage.removeItem('obs-card-session') } catch {}
       clearCart()
     }
   }, [payload.kind]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -160,7 +150,7 @@ export default function SuccessClient({ payload }: { payload: SuccessPayload }) 
                 </div>
                 <div className="text-right flex-shrink-0">
                   <p className="font-heading text-sm font-semibold text-bark">
-                    {formatMoney(item.amountCents, payload.currency)}
+                    {formatOrderTotal({ total_amount: item.amountCents, payment_method: 'stripe', currency: payload.currency })}
                   </p>
                 </div>
               </div>
@@ -169,7 +159,7 @@ export default function SuccessClient({ payload }: { payload: SuccessPayload }) 
           <div className="flex justify-between font-heading text-base font-semibold pt-3 mt-3 border-t border-line">
             <span>{t('total')}</span>
             <span className="text-bark">
-              {formatMoney(payload.totalCents, payload.currency)} {payload.currency}
+              {formatOrderTotal({ total_amount: payload.totalCents, payment_method: 'stripe', currency: payload.currency })}
             </span>
           </div>
         </div>

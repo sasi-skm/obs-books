@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import type Stripe from 'stripe'
 import { stripe, STRIPE_WEBHOOK_SECRET } from '@/lib/stripe'
 import { supabaseAdmin } from '@/lib/supabase-server'
-import { restoreStock } from '@/lib/restore-stock'
+import { restoreStock, releaseCheckoutOrder } from '@/lib/restore-stock'
+import { readCheckoutPricing } from '@/lib/shipping'
 
 // Stripe webhook signature verification needs the raw request body, so
 // we must NOT rely on Next's built-in JSON parsing. Reading req.text()
@@ -45,6 +46,7 @@ export async function POST(req: NextRequest) {
 
   try {
     switch (event.type) {
+      case 'checkout.session.async_payment_succeeded':
       case 'checkout.session.completed':
         await handleSessionCompleted(event.data.object as Stripe.Checkout.Session)
         break
@@ -80,6 +82,7 @@ export async function POST(req: NextRequest) {
 // (Stripe retries any non-2xx) or a race with the auto-cancel cron
 // can't double-email or double-confirm.
 async function handleSessionCompleted(session: Stripe.Checkout.Session) {
+  if (session.payment_status !== 'paid' && session.payment_status !== 'no_payment_required') return
   const orderId = session.metadata?.order_id
   if (!orderId) {
     console.error('[stripe webhook] session.completed missing metadata.order_id', session.id)
@@ -93,35 +96,17 @@ async function handleSessionCompleted(session: Stripe.Checkout.Session) {
     ? session.payment_intent
     : session.payment_intent?.id || null
 
-  // Atomic conditional update — only the first writer flips 'new' →
-  // 'paid'. The .select() returns the row(s) actually updated so we
-  // can detect zero-row no-ops cleanly.
-  const { data: updated, error: updateErr } = await supabaseAdmin
-    .from('orders')
-    .update({
-      payment_status: 'confirmed',
-      order_status: 'paid',
-      stripe_payment_intent_id: paymentIntentId,
-    })
-    .eq('id', orderId)
-    .eq('order_status', 'new')
-    .select('id, order_number, customer_name, customer_phone, customer_email, shipping_address, total_amount, currency')
+  // Confirmation and voucher use are atomic. A failed write is retried by Stripe.
+  const { data: confirmed, error: updateErr } = await supabaseAdmin.rpc('confirm_checkout_order', {
+    p_order_id: orderId, p_session_id: session.id, p_payment_intent_id: paymentIntentId,
+    p_total: session.amount_total, p_currency: session.currency,
+  })
+  if (updateErr) throw updateErr
+  if (!confirmed?.first_confirmation) return
+  const order = confirmed.order
+  const pricing = readCheckoutPricing(order.note)
 
-  if (updateErr) {
-    console.error('[stripe webhook] order update failed:', updateErr)
-    throw updateErr // bubble up → Stripe retries
-  }
-
-  if (!updated || updated.length === 0) {
-    // Already processed — duplicate delivery, or the cron / a manual
-    // admin action got here first. Idempotent no-op.
-    console.log('[stripe webhook] session.completed: order already finalised', orderId)
-    return
-  }
-
-  const order = updated[0]
-
-  // The checkout form's email field is optional, so order.customer_email
+  // Legacy orders may have no email, so order.customer_email
   // may be null. Stripe always collects an email during payment, so use
   // that as the fallback — and persist it back to the orders row so
   // /admin and /track lookups have a usable address afterwards.
@@ -176,14 +161,14 @@ async function handleSessionCompleted(session: Stripe.Checkout.Session) {
           // THB orders show items in baht (no conversion); USD orders
           // convert via thbToUsd, matching the per-line math Phase 3
           // used to build the Stripe line items.
-          subtotal: orderCurrency === 'THB' ? lineThb : thbToUsd(lineThb),
+          subtotal: orderCurrency === 'THB' ? lineThb : thbToUsd(Number(it.price) || 0) * (Number(it.quantity) || 1),
         }
       })
       // Synthetic shipping line = total - sum(items). For TH this should
       // be 0 (no DHL line on the Stripe session). For USD it reconciles
       // to the DHL line we sent to Stripe.
       const itemsSubtotal = customerItems.reduce((s, i) => s + i.subtotal, 0)
-      const shipping = Math.max(0, totalDisplay - itemsSubtotal)
+      const shipping = pricing?.shipping !== undefined ? pricing.shipping / 100 : Math.max(0, totalDisplay - itemsSubtotal)
 
       await sendStripeOrderConfirmationEmail({
         to: resolvedEmail,
@@ -194,6 +179,8 @@ async function handleSessionCompleted(session: Stripe.Checkout.Session) {
         shipping,
         total: totalDisplay,
         currency: orderCurrency,
+        voucherDiscount: (pricing?.voucher_discount || 0) / 100,
+        dhlAccount: pricing?.dhl_account,
       })
     } catch (emailErr) {
       // Don't fail the webhook over a transient email error — the order
@@ -217,6 +204,7 @@ async function handleSessionCompleted(session: Stripe.Checkout.Session) {
       totalAmount: totalDisplay,
       currency: orderCurrency,
       paymentMethod: 'stripe',
+      dhlAccount: pricing?.dhl_account,
       items: orderItems.map(it => ({
         title: it.title,
         price: Number(it.price) || 0,
@@ -249,79 +237,7 @@ async function handleSessionExpired(session: Stripe.Checkout.Session) {
     return
   }
 
-  // Pull items in the same query so we have what we need to restore
-  // stock if (and only if) the conditional UPDATE matches a row.
-  const { data: order, error: fetchErr } = await supabaseAdmin
-    .from('orders')
-    .select('id, order_status, items:order_items(book_id, condition, quantity, title, price)')
-    .eq('id', orderId)
-    .single()
-
-  if (fetchErr || !order) {
-    console.error('[stripe webhook] session.expired could not load order', orderId, fetchErr)
-    return
-  }
-
-  if (order.order_status !== 'new') {
-    console.log('[stripe webhook] session.expired: order already in terminal state', orderId, order.order_status)
-    return
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const items = (order.items || []) as any[]
-  const cancelledItemsJson = items.map(it => ({
-    book_id: it.book_id,
-    title: it.title,
-    price: (Number(it.price) || 0) * (Number(it.quantity) || 1),
-    reason: 'auto-cancelled: Stripe checkout session expired',
-  }))
-
-  const { data: updated, error: updateErr } = await supabaseAdmin
-    .from('orders')
-    .update({
-      order_status: 'cancelled',
-      cancelled_items: cancelledItemsJson,
-    })
-    .eq('id', orderId)
-    .eq('order_status', 'new')
-    .select('id')
-
-  if (updateErr) {
-    console.error('[stripe webhook] session.expired update failed:', updateErr)
-    throw updateErr
-  }
-
-  if (!updated || updated.length === 0) {
-    // Cron or manual admin action already cancelled this. Don't restore
-    // stock — they would have done it.
-    console.log('[stripe webhook] session.expired: order already cancelled by another writer', orderId)
-    return
-  }
-
-  // We won the race → we own the stock restore. Build the restore
-  // payload up-front so that if `restoreStock` throws, we can log
-  // exactly what was supposed to be restored — making manual recovery
-  // possible without trawling order_items.
-  const restorePayload = items.map(it => ({
-    book_id: it.book_id,
-    condition: it.condition,
-    quantity: it.quantity,
-  }))
-  try {
-    const result = await restoreStock(supabaseAdmin, restorePayload)
-    if (result.failures.length > 0) {
-      console.error('[stripe webhook] session.expired stock restore partial failures:', {
-        orderId,
-        failures: result.failures,
-      })
-    }
-  } catch (restoreErr) {
-    console.error('[stripe webhook] session.expired restoreStock threw — manual recovery required:', {
-      orderId,
-      restorePayload,
-      error: restoreErr instanceof Error ? restoreErr.message : String(restoreErr),
-    })
-  }
+  await releaseCheckoutOrder(supabaseAdmin, orderId, 'Stripe checkout session expired')
 }
 
 // ── charge.refunded ───────────────────────────────────────────────────────

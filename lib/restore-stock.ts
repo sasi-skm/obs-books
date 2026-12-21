@@ -28,6 +28,38 @@
  * that production might not have yet.
  */
 
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { ServerLine } from '@/lib/order-pricing'
+
+/** Expire at the provider before committing an inventory release. */
+export async function expireCardCheckout(db: SupabaseClient, sessionId: string) {
+  const { stripe } = await import('@/lib/stripe')
+  if (!/^cs_(test_|live_)?[a-zA-Z0-9]+$/.test(sessionId)) throw new Error('Invalid session')
+  let session = await stripe.checkout.sessions.retrieve(sessionId)
+  if (!session.metadata?.order_id) throw new Error('Order missing')
+  if (session.status === 'open') {
+    try { session = await stripe.checkout.sessions.expire(session.id) }
+    catch { session = await stripe.checkout.sessions.retrieve(session.id) }
+  }
+  if (session.status === 'complete') throw new Error('PAYMENT_COMPLETED')
+  if (session.status !== 'expired') throw new Error('Payment completed or still processing')
+  await releaseCheckoutOrder(db, session.metadata!.order_id, 'Stripe checkout cancelled or expired')
+}
+
+/** Requires out-A/checkout-transactions.sql. A failed RPC rolls every write back. */
+export async function createReservedOrder(db: SupabaseClient, order: Record<string, unknown>, lines: ServerLine[]) {
+  const { data, error } = await db.rpc('create_checkout_order', { p_order: order, p_items: lines })
+  if (error || !data?.id) throw error || new Error('Order reservation failed')
+  return data as { id: string; order_number: string }
+}
+
+/** State transition and all stock increments commit together, including retries. */
+export async function releaseCheckoutOrder(db: SupabaseClient, orderId: string, reason: string, remove = false) {
+  const { data, error } = await db.rpc('cancel_checkout_order', { p_order_id: orderId, p_reason: reason, p_remove: remove })
+  if (error) throw error
+  return Boolean(data)
+}
+
 export interface RestoreItem {
   book_id: string
   condition?: string | null

@@ -1,5 +1,7 @@
 'use client'
 
+import { formatOrderTotal } from '@/lib/shipping'
+
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -9,7 +11,7 @@ import { useLang } from '@/components/layout/LanguageContext'
 interface OrderSummary {
   order_number: string
   total_amount: number
-  payment_method: 'promptpay' | 'transfer'
+  payment_method: 'promptpay' | 'transfer' | 'stripe'
   payment_status: 'pending' | 'uploaded' | 'confirmed'
   currency?: 'THB' | 'USD'
   created_at?: string
@@ -73,7 +75,7 @@ export default function SlipUploadClient({ orderNumber }: { orderNumber: string 
   }
 
   const handleUpload = async () => {
-    if (!file) return
+    if (!file || order?.payment_method === 'stripe') return
     setUploading(true)
     setUploadError('')
     try {
@@ -124,6 +126,8 @@ export default function SlipUploadClient({ orderNumber }: { orderNumber: string 
     )
   }
 
+  if (order.payment_method === 'stripe') return <div className="pt-24 pb-16 px-6 min-h-screen"><div className="max-w-md mx-auto text-center"><p className="mb-4">{t('cardSlipRefused')}</p><Link href={`/track?order=${encodeURIComponent(orderNumber)}`} className="text-sage underline">{t('trackOrder')}</Link></div></div>
+
   return (
     <div className="pt-24 pb-16 px-6 min-h-screen bg-cream">
       <div className="max-w-md mx-auto">
@@ -131,8 +135,7 @@ export default function SlipUploadClient({ orderNumber }: { orderNumber: string 
           <p className="text-xs uppercase tracking-widest text-ink-muted mb-2">Upload Payment Slip</p>
           <h1 className="font-heading text-2xl text-ink">{order.order_number}</h1>
           <p className="font-heading text-sm text-bark mt-1">
-            {order.currency === 'USD' ? '$' : '฿'}
-            {order.total_amount.toLocaleString()}
+            {formatOrderTotal(order)}
           </p>
         </div>
 

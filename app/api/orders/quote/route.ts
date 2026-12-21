@@ -3,30 +3,15 @@ import { rateLimit } from '@/lib/rate-limit'
 import {
   getAuthedUser,
   buildServerLines,
+  buildCardQuote,
   resolveVoucherDiscount,
   pointsEligible,
   POINTS_DISCOUNT_THB,
   type IncomingItem,
 } from '@/lib/order-pricing'
 
-/**
- * Authoritative pre-payment quote for the manual payment methods.
- *
- * A PromptPay / bank-transfer customer transfers money BEFORE the
- * order exists: they read an amount off the payment step and type it
- * into their bank app. That amount used to be computed in the browser,
- * so a stale voucher or points state meant they transferred one number
- * and /api/orders recorded another - manual reconciliation for Sasi.
- *
- * This endpoint runs the exact pricing the order write will run
- * (shared lib/order-pricing.ts), with no side effects: nothing is
- * written, no stock moves, no points are spent. The checkout page
- * shows THIS number next to the QR code.
- *
- * The result is a quote, not a reservation - a voucher can still die
- * in the seconds between quote and order. /api/orders closes that
- * last gap by comparing the recorded total against expected_total and
- * flagging the mismatch to both the customer and Sasi.
+/** Read-only pricing before reservation. Card checkout revalidates this exact quote.
+ * Manual checkout reserves the order before revealing QR or bank details.
  */
 export async function POST(req: NextRequest) {
   const rl = await rateLimit(req, { id: 'orders-quote', limit: 20, windowMs: 60000 })
@@ -34,7 +19,10 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json()
-    const { items, voucher_id, customer_email, redeem_points } = body as {
+    const { items, voucher_id, customer_email, redeem_points, payment_method, destination_country, dhl_account } = body as {
+      payment_method?: string
+      destination_country?: string
+      dhl_account?: string
       items?: IncomingItem[]
       voucher_id?: string | null
       customer_email?: string
@@ -58,6 +46,11 @@ export async function POST(req: NextRequest) {
     const built = await buildServerLines(supabaseAdmin, items)
     if ('error' in built) {
       return NextResponse.json({ error: built.error }, { status: built.status })
+    }
+
+    if (payment_method === 'stripe' || (destination_country && destination_country !== 'TH')) {
+      const quote = await buildCardQuote(supabaseAdmin, built.lines, (destination_country || 'TH').toUpperCase(), customer_email || '', voucher_id || null, dhl_account)
+      return NextResponse.json({ ...quote, points_discount: 0 })
     }
 
     const subtotal = built.lines.reduce((sum, l) => sum + l.price * l.quantity, 0)

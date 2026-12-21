@@ -106,7 +106,7 @@ export const TX: Record<string, Record<Lang, string>> = {
   checkoutSub: { en: 'Fill in your shipping details', th: 'กรอกข้อมูลสำหรับจัดส่ง' },
   name: { en: 'Name', th: 'ชื่อ-นามสกุล' },
   phone: { en: 'Phone', th: 'เบอร์โทร' },
-  email: { en: 'Email (optional)', th: 'อีเมล (ไม่จำเป็น)' },
+  email: { en: 'Email', th: 'อีเมล' },
   address: { en: 'Shipping Address', th: 'ที่อยู่จัดส่ง' },
   payMethod: { en: 'Payment Method', th: 'ช่องทางชำระเงิน' },
   promptpay: { en: 'PromptPay', th: 'พร้อมเพย์' },
@@ -186,8 +186,8 @@ export const TX: Record<string, Record<Lang, string>> = {
   // see the same Stripe flow but without the radio selector).
   card: { en: 'Credit/Debit Card', th: 'บัตรเครดิต/เดบิต' },
   cardNoDiscountNote: {
-    en: 'Discounts apply to PromptPay and Bank Transfer only.',
-    th: 'ส่วนลดใช้ได้กับ PromptPay และโอนเงินผ่านธนาคารเท่านั้น',
+    en: 'Points can be used when you pay by PromptPay or bank transfer.',
+    th: 'ใช้คะแนนได้เมื่อชำระด้วย PromptPay หรือโอนเงินผ่านธนาคาร',
   },
 
   // Stripe (international card payment) — TH translations included for parity
@@ -395,6 +395,43 @@ export const TX: Record<string, Record<Lang, string>> = {
   googleAuthLoading: { en: 'Connecting...', th: 'กำลังเชื่อมต่อ...' },
   googleAuthError: { en: 'Could not sign in with Google. Please try again.', th: 'เข้าสู่ระบบด้วย Google ไม่สำเร็จ ลองใหม่อีกครั้ง' },
   authOr: { en: 'or', th: 'หรือ' },
+  editDetails: { en: 'Edit details', th: 'แก้ไขข้อมูล' },
+  pointsManualOnly: { en: 'Points can be used when you pay by PromptPay or bank transfer.', th: 'ใช้คะแนนได้เมื่อชำระด้วย PromptPay หรือโอนเงินผ่านธนาคาร' },
+  cardPaymentIncomplete: { en: 'Card payment not completed', th: 'ยังชำระเงินด้วยบัตรไม่สำเร็จ' },
+  cardRecoveryBody: { en: 'Return to checkout to try again. If your cart is empty, open your books below to add them again.', th: 'กลับไปที่หน้าชำระเงินเพื่อลองอีกครั้ง หากตะกร้าว่าง เปิดหน้าหนังสือด้านล่างเพื่อเพิ่มลงตะกร้าอีกครั้ง' },
+  returnToCheckout: { en: 'Return to checkout', th: 'กลับไปชำระเงิน' },
+  cardSlipRefused: { en: 'Card orders do not need a payment slip. Please check your order or return to checkout.', th: 'คำสั่งซื้อที่ชำระด้วยบัตรไม่ต้องอัปโหลดสลิป ตรวจสอบคำสั่งซื้อหรือกลับไปหน้าชำระเงิน' },
+  postalInternationalPlaceholder: { en: 'Postal or ZIP code', th: 'รหัสไปรษณีย์' },
+  dhlAccountLabel: { en: 'Your DHL account number (optional) - we will bill shipping to your DHL account', th: 'เลขบัญชี DHL ของคุณ (ไม่จำเป็น) - ค่าจัดส่งจะเรียกเก็บจากบัญชี DHL ของคุณ' },
+  dhlAccountHint: { en: 'Enter your 9-digit DHL account number. No shipping fee will be charged at checkout.', th: 'กรอกเลขบัญชี DHL 9 หลัก โดยจะไม่เรียกเก็บค่าจัดส่งในหน้านี้' },
+  shippingDhlBilled: { en: 'Shipping: billed to your DHL account', th: 'ค่าจัดส่ง: เรียกเก็บจากบัญชี DHL ของคุณ' },
+  dhlAccountInvalid: { en: 'Please enter a 9-digit DHL account number.', th: 'กรุณากรอกเลขบัญชี DHL 9 หลัก' },
+  dhlShippingPageBody: { en: 'Enter your DHL account number at checkout. We will bill shipping to your DHL account. You only pay for your books at checkout.', th: 'กรอกเลขบัญชี DHL ของคุณในหน้าชำระเงิน ค่าจัดส่งจะเรียกเก็บจากบัญชี DHL โดยชำระเฉพาะค่าหนังสือในหน้าชำระเงิน' },
+  dhlShippingPageHeading: { en: 'Bill to your DHL account', th: 'เรียกเก็บค่าจัดส่งจากบัญชี DHL ของคุณ' },
+  checkoutEmailHint: { en: 'We will email your order confirmation and updates.', th: 'เราจะส่งอีเมลยืนยันคำสั่งซื้อและแจ้งความคืบหน้าให้คุณ' },
+  checkoutRequiredError: { en: 'Please enter your name, phone, valid email, shipping address and books.', th: 'กรุณากรอกชื่อ เบอร์โทร อีเมลที่ถูกต้อง ที่อยู่จัดส่ง และเลือกหนังสือ' },
+  quoteChanged: { en: 'Your total has changed. Please review the updated amount and try again.', th: 'ยอดชำระเปลี่ยนแล้ว กรุณาตรวจสอบยอดใหม่และลองอีกครั้ง' },
+  cardPositiveTotal: { en: 'Card payment needs a positive total. Please remove the voucher or contact us.', th: 'ยอดชำระด้วยบัตรต้องมากกว่าศูนย์ กรุณานำส่วนลดออกหรือติดต่อเรา' },
+  cardCancelError: { en: 'We could not release this payment yet. Please check your order before trying again.', th: 'ยังยกเลิกการชำระเงินนี้ไม่ได้ กรุณาตรวจสอบคำสั่งซื้อก่อนลองอีกครั้ง' },
+  cardReleasing: { en: 'Releasing your books for another attempt...', th: 'กำลังคืนหนังสือให้คุณลองชำระใหม่...' },
+  internationalCardOnly: { en: 'Please use card checkout for international delivery.', th: 'กรุณาชำระด้วยบัตรสำหรับการจัดส่งต่างประเทศ' },
+  pointsDiscountLabel: { en: 'Points discount (100 points)', th: 'ส่วนลดคะแนน (100 คะแนน)' },
+  voucherDiscountLabel: { en: 'Voucher ({percent}% off)', th: 'ส่วนลด ({percent}%)' },
+  checkoutFirstName: { en: 'First name', th: 'ชื่อ' },
+  checkoutLastName: { en: 'Last name', th: 'นามสกุล' },
+  checkoutCity: { en: 'City', th: 'เมือง / อำเภอ' },
+  checkoutProvince: { en: 'Province / state', th: 'จังหวัด / รัฐ' },
+  checkoutPostal: { en: 'Postal code', th: 'รหัสไปรษณีย์' },
+  checkoutVoucher: { en: 'Voucher code', th: 'รหัสส่วนลด' },
+  paymentDetails: { en: 'Payment details', th: 'รายละเอียดการชำระเงิน' },
+  voucherAmountLabel: { en: 'Voucher discount', th: 'ส่วนลด' },
+
+  reserveBeforePayment: { en: 'Place your order to reserve your books. We will then show your payment details.', th: 'สั่งซื้อเพื่อจองหนังสือก่อน แล้วระบบจะแสดงรายละเอียดสำหรับชำระเงิน' },
+  reserveAndPay: { en: 'Reserve books and see payment details', th: 'จองหนังสือและดูรายละเอียดการชำระเงิน' },
+  savedOrderAwaitingPayment: { en: 'Your books are reserved. Please transfer the total below and upload your payment slip. We will confirm payment by email.', th: 'จองหนังสือให้แล้ว กรุณาโอนเงินตามยอดด้านล่างและอัปโหลดสลิป เราจะยืนยันการชำระเงินทางอีเมล' },
+  sendPaymentSlip: { en: 'Send your payment slip', th: 'ส่งสลิปการชำระเงิน' },
+  afterPayingUpload: { en: 'After paying, upload a screenshot so we can confirm your order.', th: 'หลังชำระเงิน อัปโหลดสลิปเพื่อให้เรายืนยันคำสั่งซื้อ' },
+
 }
 
 export function t(key: string, lang: Lang): string {

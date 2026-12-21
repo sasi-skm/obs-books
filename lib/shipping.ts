@@ -94,6 +94,46 @@ export function thbToUsd(thb: number): number {
   return Math.round(thb * THB_TO_USD * 100) / 100
 }
 
+/** Orders paid by Stripe store minor units; manual orders store whole baht. */
+export function formatOrderTotal(order: { total_amount: number; payment_method?: string; currency?: string | null }): string {
+  const currency = (order.currency || (order.payment_method === 'stripe' ? 'USD' : 'THB')).toUpperCase()
+  const amount = Number(order.total_amount) / (order.payment_method === 'stripe' ? 100 : 1)
+  return currency === 'USD'
+    ? `$${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD`
+    : `฿${amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
+}
+
+export type CardQuote = {
+  currency: 'THB' | 'USD'
+  subtotal: number
+  shipping: number
+  voucher_discount: number
+  voucher_id: string | null
+  total: number
+  unit_amounts: number[]
+  key: string
+}
+
+// Persist card pricing and delivery instructions in the existing note field.
+// No new order columns are needed. The human-readable DHL line is visible in admin.
+export const CHECKOUT_NOTE_MARKER = '\n[checkout-pricing] '
+export function readCheckoutPricing(note?: string | null): (Partial<CardQuote> & { dhl_account?: string }) | null {
+  try {
+    const marker = note?.lastIndexOf(CHECKOUT_NOTE_MARKER) ?? -1
+    return marker >= 0 ? JSON.parse(note!.slice(marker + CHECKOUT_NOTE_MARKER.length)) : null
+  } catch { return null }
+}
+
+export function trackPurchaseOnce(orderNumber: string, value: number, currency: string): void {
+  if (typeof window === 'undefined' || !window.fbq) return
+  const key = `obs-purchase-${orderNumber}`
+  try {
+    if (localStorage.getItem(key)) return
+    localStorage.setItem(key, '1')
+    window.fbq?.('track', 'Purchase', { value, currency }, { eventID: orderNumber })
+  } catch { /* Storage or tracking can be blocked in an in-app browser. */ }
+}
+
 export const SUPPORTED_COUNTRIES = [
   { code: 'TH', name: 'Thailand', nameLocal: 'ไทย (ส่งฟรี)' },
   // ASEAN

@@ -1,5 +1,7 @@
 'use client'
 
+import { formatOrderTotal } from '@/lib/shipping'
+
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
@@ -54,15 +56,7 @@ const REFUND_REASONS: { value: string; label: string }[] = [
 // for USD, satang for THB) and tag the row with currency. Non-Stripe
 // rows are THB whole units. Detect Stripe via payment_method, then
 // branch on currency for the symbol.
-function formatOrderTotal(order: Order): string {
-  if (order.payment_method === 'stripe') {
-    if (order.currency === 'THB') {
-      return `฿${Math.round(order.total_amount / 100).toLocaleString()}`
-    }
-    return `$${(order.total_amount / 100).toFixed(2)} USD`
-  }
-  return `฿${order.total_amount.toLocaleString()}`
-}
+
 
 // Build a Stripe dashboard URL for a payment intent. Mode is detected
 // from the publishable key prefix (already exposed to the client) so

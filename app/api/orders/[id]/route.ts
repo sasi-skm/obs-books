@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-server'
-import { restoreStock } from '@/lib/restore-stock'
+import { restoreStock, releaseCheckoutOrder, expireCardCheckout } from '@/lib/restore-stock'
+import { t } from '@/lib/translations'
 import { requireAdmin } from '@/lib/admin-auth'
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
@@ -22,7 +23,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
     const { data: order, error: fetchError } = await supabaseAdmin
       .from('orders')
-      .select('id, order_number, customer_name, customer_email, total_amount')
+      .select('id, order_number, customer_name, customer_email, total_amount, currency, payment_method')
       .eq('id', id)
       .single()
 
@@ -43,7 +44,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
           customerName: order.customer_name,
           orderNumber: order.order_number,
           status: 'paid',
-          totalAmount: order.total_amount,
+          totalAmount: order.total_amount / (order.payment_method === 'stripe' ? 100 : 1),
+          currency: (order.currency as 'THB' | 'USD') || 'THB',
         })
       } catch {}
     }
@@ -60,7 +62,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
     const { data: order, error: fetchError } = await supabaseAdmin
       .from('orders')
-      .select('id, order_number, customer_name, customer_email, total_amount')
+      .select('id, order_number, customer_name, customer_email, total_amount, currency, payment_method')
       .eq('id', id)
       .single()
 
@@ -83,7 +85,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
           status: 'shipped',
           trackingNumber: tracking_number,
           courier,
-          totalAmount: order.total_amount,
+          totalAmount: order.total_amount / (order.payment_method === 'stripe' ? 100 : 1),
+          currency: (order.currency as 'THB' | 'USD') || 'THB',
         })
       } catch {}
     }
@@ -117,7 +120,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     // Fetch the order including owner fields so we can verify ownership.
     const { data: order, error: fetchError } = await supabaseAdmin
       .from('orders')
-      .select('id, order_status, payment_status, user_id, customer_email, items:order_items(book_id, condition, quantity)')
+      .select('id, order_status, payment_status, payment_method, stripe_session_id, user_id, customer_email, items:order_items(book_id, condition, quantity)')
       .eq('id', id)
       .single()
 
@@ -140,29 +143,15 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       return NextResponse.json({ error: 'Order cannot be cancelled at this stage' }, { status: 400 })
     }
 
-    const { error } = await supabaseAdmin
-      .from('orders')
-      .update({ order_status: 'cancelled' })
-      .eq('id', id)
-
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
-    }
-
-    // Restore inventory so the books become available to other customers.
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const items = (order.items || []) as any[]
-      const result = await restoreStock(supabaseAdmin, items.map(i => ({
-        book_id: i.book_id,
-        condition: i.condition,
-        quantity: i.quantity,
-      })))
-      if (result.failures.length > 0) {
-        console.error('[orders/cancel] stock restore partial failures:', result.failures)
+      if (order.payment_method === 'stripe') {
+        if (!order.stripe_session_id) throw new Error('Missing Stripe session')
+        await expireCardCheckout(supabaseAdmin, order.stripe_session_id)
+      } else {
+        await releaseCheckoutOrder(supabaseAdmin, id, 'Cancelled by customer')
       }
-    } catch (restoreErr) {
-      console.error('[orders/cancel] restoreStock threw:', restoreErr)
+    } catch {
+      return NextResponse.json({ error: t('cardCancelError', 'en') }, { status: 409 })
     }
 
     return NextResponse.json({ success: true })
@@ -192,6 +181,15 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     if (fetchError || !order) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 })
     }
+
+    if (order.payment_method === 'stripe' && order.payment_status === 'pending' && order.order_status === 'new') {
+      try {
+        if (!order.stripe_session_id) throw new Error('Missing Stripe session')
+        await expireCardCheckout(supabaseAdmin, order.stripe_session_id)
+        return NextResponse.json({ success: true })
+      } catch { return NextResponse.json({ error: 'Could not expire this card payment safely' }, { status: 409 }) }
+    }
+    if (order.order_status === 'cancelled' || order.order_status === 'refunded') return NextResponse.json({ error: 'Order already cancelled' }, { status: 409 })
 
     const allItems = order.items || []
     const isFullCancel = cancelled_items.length >= allItems.length
@@ -254,7 +252,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
               price: item.price,
               quantity: item.quantity || 1,
             })),
-            totalAmount: order.total_amount,
+            totalAmount: order.total_amount / (order.payment_method === 'stripe' ? 100 : 1),
+          currency: (order.currency as 'THB' | 'USD') || 'THB',
             reason,
             adminNote: admin_note,
             lang: customerLang,

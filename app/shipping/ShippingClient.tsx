@@ -1,5 +1,6 @@
 'use client'
 
+import { useLang } from '@/components/layout/LanguageContext'
 import { useState } from 'react'
 import Link from 'next/link'
 import { SUPPORTED_COUNTRIES, getShippingRate, DEFAULT_BOOK_WEIGHT } from '@/lib/shipping'
@@ -37,6 +38,7 @@ function FAQItem({ q, a }: { q: string; a: string }) {
 }
 
 export default function ShippingClient() {
+  const { t } = useLang()
   const [country, setCountry] = useState('US')
   const [books, setBooks] = useState(1)
 
@@ -167,9 +169,9 @@ export default function ShippingClient() {
               <span className="text-[0.6rem] uppercase tracking-widest text-cream font-medium px-2 py-0.5 bg-moss inline-block mb-5">
                 DHL account holders
               </span>
-              <h3 className="font-heading text-xl text-ink mb-3">Bill to your DHL account</h3>
+              <h3 className="font-heading text-xl text-ink mb-3">{t('dhlShippingPageHeading')}</h3>
               <p className="text-sm text-ink-light leading-relaxed">
-                Have a DHL account? Select &quot;Bill to Receiver&quot; at checkout and enter your account number — shipping is billed directly to you by DHL. Ideal for frequent or business orders.
+                {t('dhlShippingPageBody')}
               </p>
             </div>
           </div>

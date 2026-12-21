@@ -1,5 +1,7 @@
 'use client'
 
+import { formatOrderTotal } from '@/lib/shipping'
+
 import { useEffect, useState, useCallback } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -49,15 +51,7 @@ const REFUND_REASONS: { value: string; label: string }[] = [
   { value: 'other', label: 'Other (no reason sent)' },
 ]
 
-function formatOrderTotal(order: Order): string {
-  if (order.payment_method === 'stripe') {
-    if (order.currency === 'THB') {
-      return `฿${Math.round(order.total_amount / 100).toLocaleString()}`
-    }
-    return `$${(order.total_amount / 100).toFixed(2)} USD`
-  }
-  return `฿${order.total_amount.toLocaleString()}`
-}
+
 
 function stripeDashboardUrl(piId: string): string {
   const pubKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || ''

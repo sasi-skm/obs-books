@@ -24,6 +24,7 @@ export interface ExpireCandidate {
   total_amount?: number | null
   currency?: string | null
   created_at: string
+  payment_method?: string
   payment_status: string
   order_status: string
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -36,6 +37,7 @@ export async function maybeExpireOrder(
   order: ExpireCandidate,
 ): Promise<boolean> {
   // Only expire orders still awaiting payment upload.
+  if (order.payment_method === 'stripe') return false
   if (order.payment_status !== 'pending') return false
   if (order.order_status !== 'new') return false
 
@@ -46,37 +48,8 @@ export async function maybeExpireOrder(
   // Past the window — expire it.
   try {
     const items = Array.isArray(order.items) ? order.items : []
-    const cancelledItemsJson = items.map(it => ({
-      book_id: it.book_id,
-      title: it.title,
-      price: (Number(it.price) || 0) * (Number(it.quantity) || 1),
-      reason: 'auto-cancelled: no payment received within 24 hours',
-    }))
-
-    const { error: updateError } = await supabaseAdmin
-      .from('orders')
-      .update({ order_status: 'cancelled', cancelled_items: cancelledItemsJson })
-      .eq('id', order.id)
-
-    if (updateError) {
-      console.error('[maybeExpireOrder] update failed:', updateError)
-      return false
-    }
-
-    // Restore stock via the shared helper.
-    try {
-      const { restoreStock } = await import('./restore-stock')
-      await restoreStock(
-        supabaseAdmin,
-        items.map(it => ({
-          book_id: it.book_id,
-          condition: it.condition,
-          quantity: it.quantity,
-        })),
-      )
-    } catch (restoreErr) {
-      console.error('[maybeExpireOrder] restoreStock threw:', restoreErr)
-    }
+    const { releaseCheckoutOrder } = await import('./restore-stock')
+    if (!await releaseCheckoutOrder(supabaseAdmin, order.id, 'No payment received within 24 hours')) return false
 
     // Email the customer if they gave an address. Non-blocking.
     if (order.customer_email) {

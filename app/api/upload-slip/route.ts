@@ -1,3 +1,4 @@
+import { t } from '@/lib/translations'
 import { NextRequest, NextResponse } from 'next/server'
 import { rateLimit } from '@/lib/rate-limit'
 
@@ -64,7 +65,7 @@ export async function POST(req: NextRequest) {
     //    public /slip-upload link emailed to customers).
     const baseQuery = supabaseAdmin
       .from('orders')
-      .select('id, order_number, customer_name, customer_phone, total_amount, payment_status')
+      .select('id, order_number, customer_name, customer_phone, total_amount, payment_status, payment_method')
 
     const { data: order, error: fetchError } = await (orderId
       ? baseQuery.eq('id', orderId).single()
@@ -73,6 +74,8 @@ export async function POST(req: NextRequest) {
     if (fetchError || !order) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 })
     }
+    if (order.payment_method === 'stripe') return NextResponse.json({ error: t('cardSlipRefused', 'en') }, { status: 400 })
+
     if (order.payment_status === 'confirmed') {
       return NextResponse.json({ error: 'This order is already confirmed' }, { status: 409 })
     }

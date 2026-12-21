@@ -1,3 +1,5 @@
+import { formatOrderTotal } from '@/lib/shipping'
+import { t } from '@/lib/translations'
 import { resend, FROM_EMAIL } from './resend'
 
 // ── Base HTML template ────────────────────────────────────────────────────────
@@ -199,13 +201,13 @@ export async function sendOrderConfirmationEmail({
     ? `<div style="margin:20px 0;padding:16px;background:#eef3ec;border-left:3px solid #4a6741;">
         <p style="margin:0 0 6px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:12px;letter-spacing:2px;color:#4a6741;text-transform:uppercase;">Pay via PromptPay</p>
         <p style="margin:0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;">Scan the PromptPay QR code in your account Orders tab, or log in and go to Orders to find the QR code for this order.</p>
-        <p style="margin:8px 0 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;font-weight:bold;color:#4a3f32;">Amount: ฿${totalAmount.toLocaleString()} — Name: ศศิวิมล แก้วกมล</p>
+        <p style="margin:8px 0 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;font-weight:bold;color:#4a3f32;">Amount: ${formatOrderTotal({ total_amount: totalAmount, currency: 'THB' })} — Name: ศศิวิมล แก้วกมล</p>
       </div>`
     : `<div style="margin:20px 0;padding:16px;background:#eef3ec;border-left:3px solid #4a6741;">
         <p style="margin:0 0 10px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:12px;letter-spacing:2px;color:#4a6741;text-transform:uppercase;">Pay via Bank Transfer</p>
         <p style="margin:0 0 4px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>KBank:</strong> 021-3-24417-5 — ศศิวิมล แก้วกมล</p>
         <p style="margin:0 0 12px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Krungsri:</strong> 719-1-26847-2 — ศศิวิมล แก้วกมล</p>
-        <p style="margin:0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;font-weight:bold;color:#4a3f32;">Amount: ฿${totalAmount.toLocaleString()}</p>
+        <p style="margin:0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;font-weight:bold;color:#4a3f32;">Amount: ${formatOrderTotal({ total_amount: totalAmount, currency: 'THB' })}</p>
       </div>`
 
   const content = `
@@ -219,7 +221,7 @@ export async function sendOrderConfirmationEmail({
       <tr><td colspan="2" style="padding-top:10px;border-top:1px solid #d6cdb8;"></td></tr>
       <tr>
         <td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;">Total</td>
-        <td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;text-align:right;">฿${totalAmount.toLocaleString()}</td>
+        <td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;text-align:right;">${formatOrderTotal({ total_amount: totalAmount, currency: 'THB' })}</td>
       </tr>
     </table>
     ${paymentInstructions}
@@ -257,7 +259,7 @@ export async function sendOrderConfirmationEmail({
 // with the Stripe-charged total. Caller is responsible for converting
 // items into the display currency before passing in.
 export async function sendStripeOrderConfirmationEmail({
-  to, customerName, orderNumber, shippingAddress, items, shipping, total, currency,
+  to, customerName, orderNumber, shippingAddress, items, shipping, total, currency, voucherDiscount = 0, dhlAccount,
 }: {
   to: string
   customerName: string
@@ -268,16 +270,15 @@ export async function sendStripeOrderConfirmationEmail({
   shipping: number
   total: number
   currency: 'THB' | 'USD'
+  voucherDiscount?: number
+  dhlAccount?: string
 }) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.obsbooks.com'
   const firstName = customerName.split(' ')[0] || 'friend'
-  const isThb = currency === 'THB'
 
-  const formatMoney = (n: number) =>
-    isThb
-      ? `฿${Math.round(n).toLocaleString()}`
-      : `$${n.toFixed(2)}`
-  const totalSuffix = isThb ? '' : ' USD'
+  const isThb = currency === 'THB'
+  const formatMoney = (n: number) => formatOrderTotal({ total_amount: n * 100, payment_method: 'stripe', currency })
+  const totalSuffix = ''
 
   const itemRows = items.map(item =>
     `<tr>
@@ -329,6 +330,8 @@ export async function sendStripeOrderConfirmationEmail({
     <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;padding:14px 16px;background:#fdf8f2;border:1px solid #d6cdb8;">
       ${itemRows}
       ${shippingRow}
+      ${voucherDiscount > 0 ? `<tr><td>${t('voucherAmountLabel', 'en')}</td><td style="text-align:right;">-${formatMoney(voucherDiscount)}</td></tr>` : ''}
+      ${dhlAccount ? `<tr><td colspan="2">${t('shippingDhlBilled', 'en')} (${dhlAccount})</td></tr>` : ''}
       <tr><td colspan="2" style="padding-top:10px;border-top:1px solid #d6cdb8;"></td></tr>
       <tr>
         <td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;">Total</td>
@@ -363,7 +366,7 @@ export async function sendStripeOrderConfirmationEmail({
 export async function sendAdminNewOrderEmail({
   orderNumber, customerName, customerPhone, customerEmail, totalAmount, items, paymentMethod,
   currency = 'THB',
-  reconcileNote,
+  reconcileNote, dhlAccount,
 }: {
   orderNumber: string
   customerName: string
@@ -380,11 +383,12 @@ export async function sendAdminNewOrderEmail({
   // total differs from the amount the customer was shown (and may
   // have already transferred).
   reconcileNote?: string
+  dhlAccount?: string
 }) {
   const adminEmail = process.env.ADMIN_EMAIL
   if (!adminEmail) return
 
-  const totalSymbol = currency === 'USD' ? '$' : '฿'
+  const formattedTotal = formatOrderTotal({ total_amount: totalAmount, currency })
   const paymentLabels: Record<string, string> = {
     promptpay: 'PromptPay',
     transfer: 'Bank Transfer',
@@ -408,15 +412,16 @@ export async function sendAdminNewOrderEmail({
     </table>
     <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:16px;">${itemList}
       <tr><td colspan="2" style="padding-top:8px;border-top:1px solid #d6cdb8;"></td></tr>
-      <tr><td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;">Total</td><td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;text-align:right;">${totalSymbol}${totalAmount.toLocaleString()}</td></tr>
+      <tr><td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;">Total</td><td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;text-align:right;">${formattedTotal}</td></tr>
     </table>
-    ${currency === 'USD' ? `<p style="margin:14px 0 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:11px;color:#8a7d65;font-style:italic;">Total in USD via Stripe (incl. DHL international shipping). Items shown in shop currency (THB).</p>` : ''}
+    ${dhlAccount ? p(`${t('shippingDhlBilled', 'en')}: ${dhlAccount}`) : ''}
+    ${currency === 'USD' ? `<p style="margin:14px 0 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:11px;color:#8a7d65;font-style:italic;">Total in USD via Stripe. Items shown in shop currency (THB).</p>` : ''}
     ${ctaButton('View in Admin', `${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.obsbooks.com'}/admin/orders`)}
   `
   await resend.emails.send({
     from: FROM_EMAIL,
     to: adminEmail,
-    subject: `New order ${orderNumber} - ${totalSymbol}${totalAmount.toLocaleString()} (${paymentLabel})`,
+    subject: `New order ${orderNumber} - ${formattedTotal} (${paymentLabel})`,
     html: baseTemplate(content),
   })
 }
@@ -442,7 +447,7 @@ export async function sendAdminSlipUploadedEmail({
       <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Order:</strong> ${orderNumber}</td></tr>
       <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Customer:</strong> ${customerName}</td></tr>
       <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Phone:</strong> ${customerPhone}</td></tr>
-      <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Amount:</strong> ฿${totalAmount.toLocaleString()}</td></tr>
+      <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Amount:</strong> ${formatOrderTotal({ total_amount: totalAmount, currency: 'THB' })}</td></tr>
     </table>
     <p style="margin:0 0 16px;"><a href="${slipUrl}" style="color:#4a6741;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;">View Payment Slip</a></p>
     ${ctaButton('Confirm in Admin', `${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.obsbooks.com'}/admin/orders`)}
@@ -450,7 +455,7 @@ export async function sendAdminSlipUploadedEmail({
   await resend.emails.send({
     from: FROM_EMAIL,
     to: adminEmail,
-    subject: `Payment slip uploaded — ${orderNumber} (฿${totalAmount.toLocaleString()})`,
+    subject: `Payment slip uploaded — ${orderNumber} (${formatOrderTotal({ total_amount: totalAmount, currency: 'THB' })})`,
     html: baseTemplate(content),
   })
 }
@@ -474,8 +479,7 @@ export async function sendOrderStatusEmail({
   currency?: 'THB' | 'USD'
 }) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.obsbooks.com'
-  const symbol = currency === 'USD' ? '$' : '฿'
-  const formattedTotal = `${symbol}${totalAmount.toLocaleString()}`
+  const formattedTotal = formatOrderTotal({ total_amount: totalAmount, currency })
 
   const courierNames: Record<string, string> = {
     'thailand-post': 'Thailand Post',
@@ -543,13 +547,14 @@ export async function sendOrderStatusEmail({
 
 // ── Order cancellation email (full) ─────────────────────────────────────────
 export async function sendFullCancellationEmail({
-  to, customerName, orderNumber, items, totalAmount, reason, adminNote, lang,
+  to, customerName, orderNumber, items, totalAmount, reason, adminNote, lang, currency = 'THB',
 }: {
   to: string
   customerName: string
   orderNumber: string
   items: { title: string; price: number; quantity?: number }[]
   totalAmount: number
+  currency?: 'THB' | 'USD'
   reason: string
   adminNote?: string
   lang: 'en' | 'th'
@@ -586,12 +591,12 @@ export async function sendFullCancellationEmail({
         <tr><td colspan="2" style="padding-top:10px;border-top:1px solid #d6cdb8;"></td></tr>
         <tr>
           <td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;">ยอดรวมที่จะคืน</td>
-          <td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;text-align:right;">฿${totalAmount.toLocaleString()}</td>
+          <td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;text-align:right;">${formatOrderTotal({ total_amount: totalAmount, currency })}</td>
         </tr>
       </table>
       ${p(`<strong>เหตุผล:</strong> ${reasonTh[reason] || reason}`)}
       ${noteBox}
-      ${p(`เพื่อรับเงินคืนจำนวน <strong>฿${totalAmount.toLocaleString()}</strong> กรุณาตอบกลับอีเมลนี้ด้วยช่องทางที่คุณลูกค้าสะดวกเพื่อรับเงินคืน`)}
+      ${p(`เพื่อรับเงินคืนจำนวน <strong>${formatOrderTotal({ total_amount: totalAmount, currency })}</strong> กรุณาตอบกลับอีเมลนี้ด้วยช่องทางที่คุณลูกค้าสะดวกเพื่อรับเงินคืน`)}
       ${p(`· ชื่อธนาคาร (เช่น กสิกรไทย, SCB, กรุงเทพ)<br/>· ชื่อเจ้าของบัญชี<br/>· เลขที่บัญชี`)}
       ${p(`หรือจะส่งรูป QR Code พร้อมเพย์กลับมาทางอีเมลนี้ก็ได้ค่ะ`)}
       ${p(`ทางร้านจะโอนเงินคืนภายใน 3-5 วันทำการหลังจากได้รับข้อมูลนะคะ`)}
@@ -615,12 +620,12 @@ export async function sendFullCancellationEmail({
         <tr><td colspan="2" style="padding-top:10px;border-top:1px solid #d6cdb8;"></td></tr>
         <tr>
           <td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;">Refund amount</td>
-          <td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;text-align:right;">฿${totalAmount.toLocaleString()}</td>
+          <td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;text-align:right;">${formatOrderTotal({ total_amount: totalAmount, currency })}</td>
         </tr>
       </table>
       ${p(`<strong>Reason:</strong> ${reason}`)}
       ${noteBox}
-      ${p(`To receive your refund of <strong>฿${totalAmount.toLocaleString()}</strong>, please reply to this email with your bank account details:`)}
+      ${p(`To receive your refund of <strong>${formatOrderTotal({ total_amount: totalAmount, currency })}</strong>, please reply to this email with your bank account details:`)}
       ${p(`· Bank name (e.g. Kasikorn, SCB, Bangkok Bank)<br/>· Account holder name<br/>· Account number`)}
       ${p(`Or you may send us your PromptPay QR code image as a reply to this email.`)}
       ${p(`We will transfer the refund within 3-5 business days of receiving your details.`)}
@@ -790,11 +795,10 @@ export async function sendAutoCancellationEmail({
   currency: 'THB' | 'USD'
   items: { title: string; price: number; quantity: number }[]
 }) {
-  const symbol = currency === 'USD' ? '$' : '฿'
   const itemRows = items.map(item =>
     `<tr>
       <td style="padding:6px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;">${item.title}${item.quantity > 1 ? ` ×${item.quantity}` : ''}</td>
-      <td style="padding:6px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;text-align:right;">${symbol}${(item.price * item.quantity).toLocaleString()}</td>
+      <td style="padding:6px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;text-align:right;">${formatOrderTotal({ total_amount: item.price * item.quantity, currency })}</td>
     </tr>`
   ).join('')
 
@@ -810,7 +814,7 @@ export async function sendAutoCancellationEmail({
       <tr><td colspan="2" style="padding-top:10px;border-top:1px solid #d6cdb8;"></td></tr>
       <tr>
         <td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;">Total</td>
-        <td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;text-align:right;">${symbol}${totalAmount.toLocaleString()}</td>
+        <td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;text-align:right;">${formatOrderTotal({ total_amount: totalAmount, currency })}</td>
       </tr>
     </table>
     <div style="margin:22px 0;padding:14px;background:#eef3ec;border-left:3px solid #4a6741;">

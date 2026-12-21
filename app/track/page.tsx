@@ -1,5 +1,7 @@
 'use client'
 
+import { formatOrderTotal } from '@/lib/shipping'
+
 import { useState, useEffect, useRef, Suspense } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -233,7 +235,13 @@ function TrackPageInner() {
 
             {/* Payment required — show QR / bank details + upload-slip CTA
                 for any order that has not yet been paid or confirmed. */}
-            {(order.payment_status === 'pending' || order.payment_status === 'uploaded') && order.order_status !== 'cancelled' && (
+            {order.payment_method === 'stripe' && order.payment_status === 'pending' && order.order_status === 'new' && <div className="border border-line bg-cream p-4 mb-6">
+              <h2 className="font-heading text-lg mb-2">{t('cardPaymentIncomplete')}</h2>
+              <p className="text-sm mb-3">{t('cardRecoveryBody')}</p>
+              <Link href="/checkout" className="inline-block bg-sage text-offwhite px-4 py-3">{t('returnToCheckout')}</Link>
+              <div className="mt-3 space-y-2">{order.items?.map(item => <Link key={item.id} href={`/book/${item.book_id}`} className="block text-sage underline">{item.title}</Link>)}</div>
+            </div>}
+            {order.payment_method !== 'stripe' && (order.payment_status === 'pending' || order.payment_status === 'uploaded') && order.order_status !== 'cancelled' && (
               <div
                 className="mb-4 p-4 border"
                 style={{
@@ -277,8 +285,7 @@ function TrackPageInner() {
                         <p className="text-xs text-ink-muted mb-1">ศศิวิมล แก้วกมล (Sasiwimol Kaewkamol)</p>
                         <p className="font-heading text-base font-semibold text-bark mb-3">
                           {t('promptpayAmount')}:{' '}
-                          {order.currency === 'USD' ? '$' : '฿'}
-                          {order.total_amount.toLocaleString()}
+                          {formatOrderTotal(order)}
                         </p>
                         <Image
                           src="/images/promptpay-qr.jpg"
@@ -312,8 +319,7 @@ function TrackPageInner() {
                         <div className="text-center py-1">
                           <span className="text-xs text-ink-muted">{t('promptpayAmount')}: </span>
                           <span className="font-heading text-base font-bold text-bark">
-                            {order.currency === 'USD' ? '$' : '฿'}
-                            {order.total_amount.toLocaleString()}
+                            {formatOrderTotal(order)}
                           </span>
                         </div>
                       </div>
@@ -388,7 +394,7 @@ function TrackPageInner() {
                 ))}
                 <div className="flex justify-between font-heading text-base font-semibold pt-2 mt-2 border-t border-line">
                   <span>{t('total')}</span>
-                  <span>฿{order.total_amount.toLocaleString()}</span>
+                  <span>{formatOrderTotal(order)}</span>
                 </div>
               </div>
             )}

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { createReservedOrder } from '@/lib/restore-stock'
+import { t } from '@/lib/translations'
 import { rateLimit } from '@/lib/rate-limit'
 import {
   getAuthedUser,
@@ -29,7 +31,6 @@ import {
 // The customer picks a payment method here; card orders go through the
 // Stripe route instead and must never be created by this endpoint.
 const ALLOWED_PAYMENT_METHODS = new Set(['promptpay', 'transfer'])
-const ALLOWED_CURRENCIES = new Set(['THB', 'USD'])
 
 /**
  * Atomically spend POINTS_COST from the user's balance.
@@ -110,7 +111,6 @@ export async function POST(req: NextRequest) {
       note,
       items,
       destination_country,
-      currency,
       redeem_points,
       voucher_id,
       expected_total,
@@ -123,20 +123,20 @@ export async function POST(req: NextRequest) {
       note?: string
       items?: IncomingItem[]
       destination_country?: string
-      currency?: string
       redeem_points?: boolean
       voucher_id?: string | null
       expected_total?: number | null
     }
 
-    if (!customer_name || !customer_phone || !shipping_address || !items?.length) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+    if (!customer_name || !customer_phone || !shipping_address || !Array.isArray(items) || !items.length || !customer_email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer_email.trim())) {
+      return NextResponse.json({ error: t('checkoutRequiredError', 'en') }, { status: 400 })
     }
     if (!payment_method || !ALLOWED_PAYMENT_METHODS.has(payment_method)) {
       return NextResponse.json({ error: 'Unsupported payment method' }, { status: 400 })
     }
     const paymentMethod = payment_method as 'promptpay' | 'transfer'
-    const orderCurrency = ALLOWED_CURRENCIES.has(String(currency)) ? String(currency) : 'THB'
+    const orderCurrency = 'THB'
+    if (destination_country && destination_country !== 'TH') return NextResponse.json({ error: t('internationalCardOnly', 'en') }, { status: 400 })
 
     const orderNumber = 'OBS-' + Date.now().toString(36).toUpperCase()
 
@@ -150,7 +150,7 @@ export async function POST(req: NextRequest) {
       // Production always has Supabase configured and never takes
       // this path, so a real customer can never receive an order
       // number that doesn't exist in the database.
-      return NextResponse.json({ order_number: orderNumber })
+      return NextResponse.json({ error: t('quoteError', 'en') }, { status: 503 })
     }
 
     const { supabaseAdmin } = await import('@/lib/supabase-server')
@@ -195,65 +195,14 @@ export async function POST(req: NextRequest) {
       typeof expected_total === 'number' && expected_total !== totalAmount
 
     try {
-      // Create order
-      const { data: order, error: orderError } = await supabaseAdmin
-        .from('orders')
-        .insert({
-          order_number: orderNumber,
-          customer_name,
-          customer_phone,
-          customer_email: customer_email || null,
-          shipping_address,
-          payment_method: paymentMethod,
-          note: note || null,
-          total_amount: totalAmount,
-          // The slip is attached later by /api/upload-slip, which
-          // verifies the order first. A new order is always unpaid.
-          slip_url: null,
-          destination_country: destination_country || 'TH',
-          currency: orderCurrency,
-          payment_status: 'pending',
-          order_status: 'new',
-          user_id: userId,
-          subscriber_discount_applied: false,
-          subscriber_discount_amount: 0,
-        })
-        .select()
-        .single()
-
-      if (orderError || !order) throw orderError ?? new Error('Order insert returned no row')
-
-      // Create order items from the server-priced lines. An order row
-      // without its items is a shipment Sasi can't pack - treat a
-      // failed items write as a failed order.
-      const orderItems = lines.map(line => ({
-        order_id: order.id,
-        book_id: line.book_id,
-        title: line.title,
-        author: line.author,
-        price: line.price,
-        image_url: line.image_url,
-        condition: line.condition,
-        quantity: line.quantity,
-      }))
-
-      const { error: itemsError } = await supabaseAdmin.from('order_items').insert(orderItems)
-      if (itemsError) {
-        // Best-effort: remove the empty order shell so /track and admin
-        // never see a total with no books attached.
-        await supabaseAdmin.from('orders').delete().eq('id', order.id)
-        throw itemsError
-      }
-
-      // Decrement book copies (per condition if available, repeat for quantity)
-      for (const line of lines) {
-        for (let q = 0; q < line.quantity; q++) {
-          await supabaseAdmin.rpc('decrement_book_copies', {
-            book_id_param: line.book_id,
-            condition_param: line.condition,
-          })
-        }
-      }
+      // The RPC reserves every book and writes every order line in one transaction.
+      // A failed line, missing stock or DB error rolls the entire operation back.
+      const order = await createReservedOrder(supabaseAdmin, {
+        order_number: orderNumber, customer_name, customer_phone,
+        customer_email: customer_email.trim().toLowerCase(), shipping_address,
+        payment_method: paymentMethod, note: note || null, total_amount: totalAmount,
+        destination_country: 'TH', currency: orderCurrency, user_id: userId,
+      }, lines)
 
       // Record voucher use - only for a voucher that just passed validation
       if (validVoucherId && voucherEmail) {
@@ -312,7 +261,7 @@ export async function POST(req: NextRequest) {
             paymentMethod,
             items: emailItems,
             reconcileNote: totalMismatch
-              ? `Heads up: the customer was shown ฿${Number(expected_total).toLocaleString()} at checkout but the recorded total is ฿${totalAmount.toLocaleString()} (a discount changed between quote and order). Check the transferred amount against the slip.`
+              ? `Heads up: the customer was shown à¸¿${Number(expected_total).toLocaleString()} at checkout but the recorded total is à¸¿${totalAmount.toLocaleString()} (a discount changed between quote and order). Check the transferred amount against the slip.`
               : undefined,
           }),
           customer_email
@@ -444,6 +393,7 @@ export async function GET(req: NextRequest) {
         cancelled_items: effectiveCancelled,
         items: (order.items || []).map((it: { id: string; title: string; price: number; image_url?: string; condition?: string; quantity?: number }) => ({
           id: it.id,
+          book_id: (it as { book_id?: string }).book_id,
           title: it.title,
           price: it.price,
           image_url: it.image_url,

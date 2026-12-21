@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -8,7 +8,7 @@ import { useCart } from '@/components/cart/CartContext'
 import { useLang } from '@/components/layout/LanguageContext'
 import { useAuth } from '@/lib/AuthContext'
 // promptpay-qr replaced with static QR image
-import { getShippingRate, thbToUsd, SUPPORTED_COUNTRIES, DEFAULT_BOOK_WEIGHT } from '@/lib/shipping'
+import { getShippingRate, thbToUsd, SUPPORTED_COUNTRIES, DEFAULT_BOOK_WEIGHT, formatOrderTotal, trackPurchaseOnce, type CardQuote } from '@/lib/shipping'
 import {
   getSavedAddress,
   saveAddress,
@@ -45,7 +45,6 @@ export default function CheckoutPage() {
   const [guestDismissed, setGuestDismissed] = useState(false)
   const [pointsRedeemed, setPointsRedeemed] = useState(false)
   const [pointsDismissed, setPointsDismissed] = useState(false)
-  const pointsDiscount = pointsRedeemed ? 50 : 0
 
   // Voucher state
   const [voucherCode, setVoucherCode] = useState('')
@@ -59,11 +58,9 @@ export default function CheckoutPage() {
     phone: '', email: '',
     addressLine1: '', addressLine2: '',
     city: '', province: '', postalCode: '',
-    note: '', country: 'TH',
+    note: '', country: 'TH', dhlAccount: '',
   })
   const [payMethod, setPayMethod] = useState<'promptpay' | 'transfer' | 'stripe'>('promptpay')
-  const [slipPreview, setSlipPreview] = useState<string>('')
-  const [slipFile, setSlipFile] = useState<File | null>(null)
   const [orderNumber, setOrderNumber] = useState('')
   const [submitting, setSubmitting] = useState(false)
   // Stripe redirect state — card-payment path (international or TH-domestic)
@@ -73,13 +70,14 @@ export default function CheckoutPage() {
   const [snapshotItems, setSnapshotItems] = useState<CartItem[]>([])
   const [snapshotPayMethod, setSnapshotPayMethod] = useState<'promptpay' | 'transfer' | 'stripe'>('promptpay')
   const [snapshotTotal, setSnapshotTotal] = useState(0)
-  const [slipUploadWarning, setSlipUploadWarning] = useState<string>('')
   const [copied, setCopied] = useState(false)
   // Server-quoted transfer amount for PromptPay / bank transfer. The
   // customer types this number into their bank app BEFORE the order
   // exists, so it must come from the server's pricing (voucher validity,
   // points eligibility, current book prices), never from client math.
-  const [serverQuote, setServerQuote] = useState<{ total: number; voucher_discount: number; points_discount: number } | null>(null)
+  const [serverQuote, setServerQuote] = useState<(Partial<CardQuote> & { total: number; voucher_discount: number; points_discount: number }) | null>(null)
+  const quoteGeneration = useRef(0)
+  const [quotedRequest, setQuotedRequest] = useState('')
   const [quoteLoading, setQuoteLoading] = useState(false)
   const [quoteError, setQuoteError] = useState(false)
   const [mismatchNotice, setMismatchNotice] = useState(false)
@@ -100,19 +98,19 @@ export default function CheckoutPage() {
   }
 
   const isInternational = form.country !== 'TH'
+  const isCard = isInternational || payMethod === 'stripe'
+  const pointsDiscount = !isCard && pointsRedeemed ? 50 : 0
   const totalWeightGrams = items.reduce((sum, i) => sum + (i.weight_grams || DEFAULT_BOOK_WEIGHT) * (i.quantity || 1), 0)
-  const shippingUsd = isInternational ? getShippingRate(form.country, totalWeightGrams) : null
-  const voucherDiscount = voucherApplied?.discount_amount ?? 0
-  const bestDiscount = voucherDiscount
-  const effectiveTotal = Math.max(0, total - pointsDiscount - bestDiscount)
-  const booksTotalUsd = isInternational ? thbToUsd(effectiveTotal) : null
-  const grandTotalUsd = (booksTotalUsd !== null && shippingUsd !== null) ? booksTotalUsd + shippingUsd : null
-  // TH customers who pick Card go through Stripe, but discounts (voucher,
-  // points) currently don't apply to Stripe orders. When they're on the
-  // payment step with Card selected, show full prices in the summary so
-  // the displayed total matches what Stripe will charge.
-  const showDiscountsInSummary = !(step === 'payment' && payMethod === 'stripe' && !isInternational)
-  const hasActiveDiscount = voucherApplied !== null || pointsRedeemed
+  const shippingUsd = isInternational ? (form.dhlAccount.trim() ? 0 : getShippingRate(form.country, totalWeightGrams)) : null
+  const effectiveTotal = Math.max(0, total - pointsDiscount - (voucherApplied?.discount_amount || 0))
+  const quoteRequest = JSON.stringify({
+    items: items.map(i => ({ book_id: i.bookId || i.id.slice(0, 36), condition: i.condition, quantity: i.quantity || 1 })),
+    voucher_id: voucherApplied?.voucher_id || null, customer_email: form.email.trim(),
+    redeem_points: !isCard && pointsRedeemed, payment_method: isCard ? 'stripe' : payMethod,
+    destination_country: form.country, dhl_account: isInternational ? form.dhlAccount.trim() : '',
+  })
+  const quoteReady = Boolean(serverQuote && quotedRequest === quoteRequest && !quoteLoading && !quoteError)
+  const quotedMoney = (amount: number) => formatOrderTotal({ total_amount: amount, payment_method: isCard ? 'stripe' : 'promptpay', currency: isInternational ? 'USD' : 'THB' })
 
   // Auto-fill from whatever source we have. Priority:
   //   1. What the user has already typed in this session (never overwrite)
@@ -148,62 +146,39 @@ export default function CheckoutPage() {
   }, [profile, user]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchQuote = async () => {
+    const generation = ++quoteGeneration.current
     setQuoteLoading(true)
     setQuoteError(false)
+    setServerQuote(null)
     try {
-      const res = await fetch('/api/orders/quote', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          items: items.map(i => ({
-            book_id: i.bookId || i.id.split('-')[0],
-            condition: i.condition,
-            quantity: i.quantity || 1,
-          })),
-          voucher_id: voucherApplied ? voucherApplied.voucher_id : null,
-          customer_email: form.email || user?.email || '',
-          redeem_points: pointsRedeemed,
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok || typeof data.total !== 'number') {
-        throw new Error(data.error || 'quote failed')
+      const previous = localStorage.getItem('obs-card-session')
+      if (previous) {
+        const released = await fetch('/api/checkout/stripe', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: previous }) })
+        if (!released.ok) {
+          const result = await released.json()
+          if (result.code === 'PAYMENT_COMPLETED') { window.location.href = `/checkout/success?session_id=${encodeURIComponent(previous)}`; return }
+          throw new Error('Previous payment must be checked before retrying')
+        }
+        localStorage.removeItem('obs-card-session')
       }
-      setServerQuote({
-        total: data.total,
-        voucher_discount: data.voucher_discount ?? 0,
-        points_discount: data.points_discount ?? 0,
-      })
+      const res = await fetch('/api/orders/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: quoteRequest })
+      const data = await res.json()
+      if (!res.ok || typeof data.total !== 'number') throw new Error('Quote unavailable')
+      if (generation !== quoteGeneration.current) return
+      setServerQuote(data)
+      setQuotedRequest(quoteRequest)
     } catch (err) {
       console.error('[checkout] quote failed:', err)
-      setServerQuote(null)
-      setQuoteError(true)
+      if (generation === quoteGeneration.current) { setServerQuote(null); setQuoteError(true) }
+    } finally {
+      if (generation === quoteGeneration.current) setQuoteLoading(false)
     }
-    setQuoteLoading(false)
   }
 
-  // Quote the authoritative total the moment the payment step opens
-  // (and re-quote when discounts toggle) so the amount next to the QR
-  // is the amount /api/orders will record.
   useEffect(() => {
-    if (step !== 'payment' || isInternational) return
+    if (step !== 'payment') return
     fetchQuote()
-  }, [step, isInternational, pointsRedeemed, voucherApplied, items]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // What the manual-payment panels display as the amount to transfer.
-  const transferAmountDisplay = () => {
-    if (serverQuote && !quoteLoading) {
-      return <span className="font-bold text-bark">฿{serverQuote.total.toLocaleString()}</span>
-    }
-    if (quoteError) {
-      return (
-        <button type="button" onClick={fetchQuote} className="text-rose underline">
-          {t('quoteRetry')}
-        </button>
-      )
-    }
-    return <span className="italic text-ink-muted">{t('quoteChecking')}</span>
-  }
+  }, [step, quoteRequest]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleApplyVoucher = async () => {
     if (!voucherCode.trim()) return
@@ -240,7 +215,8 @@ export default function CheckoutPage() {
 
   const handleSubmitDetails = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.firstName || !form.phone || !form.addressLine1 || !form.city) return
+    if (!form.firstName || !form.phone || !form.addressLine1 || !form.city || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return
+    try { window.fbq?.('track', 'InitiateCheckout', { value: isInternational ? thbToUsd(effectiveTotal) + (shippingUsd || 0) : effectiveTotal, currency: isInternational ? 'USD' : 'THB', num_items: items.reduce((sum, item) => sum + item.quantity, 0) }) } catch {}
     setStep('payment')
   }
 
@@ -251,6 +227,7 @@ export default function CheckoutPage() {
   // the browser to the Stripe-hosted page. We deliberately do not flip
   // setStripeLoading off on success — the page is unloading.
   const handleStripeCheckout = async () => {
+    if (!quoteReady || !serverQuote?.key) return
     setStripeError('')
     setStripeLoading(true)
     try {
@@ -277,8 +254,12 @@ export default function CheckoutPage() {
           destination_country: form.country,
           user_id: user?.id || null,
           note: form.note,
+          voucher_id: voucherApplied?.voucher_id || null,
+          quote_key: serverQuote.key,
+          dhl_account: isInternational ? form.dhlAccount.trim() : '',
+          previous_session_id: localStorage.getItem('obs-card-session') || undefined,
           items: items.map(i => ({
-            book_id: i.bookId || i.id.split('-')[0],
+            book_id: i.bookId || i.id.slice(0, 36),
             condition: i.condition,
             quantity: i.quantity || 1,
           })),
@@ -288,7 +269,8 @@ export default function CheckoutPage() {
       if (!res.ok || !data.url) {
         // Show server's verbatim message if present — already
         // human-friendly for cart-state errors like "Only N copies left".
-        setStripeError(data.error || t('stripeError'))
+        setStripeError(data.code === 'QUOTE_CHANGED' ? t('quoteChanged') : t('stripeError'))
+        if (data.code === 'QUOTE_CHANGED') await fetchQuote()
         setStripeLoading(false)
         return
       }
@@ -305,13 +287,11 @@ export default function CheckoutPage() {
       }
       addRecentOrder({
         orderNumber: data.order_number,
-        // Discounts don't apply to Stripe yet (Phase 9 deferred them).
-        // For TH the customer pays full subtotal in baht; for international
-        // they pay grandTotalUsd which already includes DHL shipping.
-        totalAmount: isInternational ? (grandTotalUsd ?? 0) : total,
-        currency: isInternational ? 'USD' : 'THB',
+        totalAmount: data.total / 100,
+        currency: data.currency,
         placedAt: Date.now(),
       })
+      localStorage.setItem('obs-card-session', data.session_id)
       window.location.href = data.url
     } catch (err) {
       console.error('[checkout] handleStripeCheckout failed:', err)
@@ -320,23 +300,12 @@ export default function CheckoutPage() {
     }
   }
 
-  const handleSlipUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    setSlipFile(file)
-    const reader = new FileReader()
-    reader.onload = (ev) => setSlipPreview(ev.target?.result as string)
-    reader.readAsDataURL(file)
-  }
-
   const handlePlaceOrder = async () => {
+    if (!quoteReady || isCard) return
     setSubmitting(true)
     setPlaceOrderError('')
     try {
-      // 1. Create the order first. The slip (if any) is uploaded AFTER we
-      //    have a confirmed order_id, so an upload failure can't orphan
-      //    a file in storage, and a guest customer can still place the
-      //    order even if the slip upload step fails.
+      // Reserve stock and save all order lines before showing any QR or bank details.
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -353,7 +322,7 @@ export default function CheckoutPage() {
           user_id: user?.id || null,
           redeem_points: pointsRedeemed,
           items: items.map(i => ({
-            book_id: i.bookId || i.id.split('-')[0],
+            book_id: i.bookId || i.id.slice(0, 36),
             title: i.title,
             author: i.author,
             price: i.price,
@@ -362,7 +331,7 @@ export default function CheckoutPage() {
             quantity: i.quantity || 1,
           })),
           total_amount: effectiveTotal,
-          // The server-quoted amount the customer was told to transfer.
+          // The server-quoted amount the customer reviewed before reserving.
           // /api/orders compares its authoritative total against this and
           // flags a mismatch for both us and Sasi's admin email.
           expected_total: serverQuote?.total ?? null,
@@ -388,35 +357,6 @@ export default function CheckoutPage() {
       }
 
       const createdOrderNumber = data.order_number as string
-      const createdOrderId = data.id as string | undefined
-
-      // 2. Upload the slip to the public /api/upload-slip route if the
-      //    customer attached one. Works for guests and logged-in users
-      //    alike because the endpoint is intentionally unauthenticated
-      //    (it verifies the order_id before accepting the file).
-      if (slipFile && createdOrderId) {
-        try {
-          const fd = new FormData()
-          fd.append('file', slipFile)
-          fd.append('order_id', createdOrderId)
-          const uploadRes = await fetch('/api/upload-slip', { method: 'POST', body: fd })
-          if (!uploadRes.ok) {
-            const errJson = await uploadRes.json().catch(() => ({}))
-            console.error('[checkout] slip upload failed:', errJson)
-            // We don't block the "done" screen — the customer can always
-            // re-upload via /slip-upload/<orderNumber>. But we surface a
-            // soft warning so they know to try again if it's important.
-            setSlipUploadWarning(
-              errJson.error
-                ? `We couldn't save your slip: ${errJson.error}. You can re-upload it from the confirmation screen.`
-                : 'We could not save your slip. You can re-upload it from the confirmation screen.',
-            )
-          }
-        } catch (err) {
-          console.error('[checkout] slip upload threw:', err)
-          setSlipUploadWarning('We could not save your slip. You can re-upload it from the confirmation screen.')
-        }
-      }
 
       // 3. Save shipping/contact details so next checkout on this device
       //    (logged-in or guest) is one click away.
@@ -473,6 +413,7 @@ export default function CheckoutPage() {
       setSnapshotItems([...items])
       setSnapshotPayMethod(payMethod)
       setSnapshotTotal(confirmedTotal)
+      trackPurchaseOnce(data.order_number, data.total_amount, 'THB')
       clearCart()
       setStep('done')
     } catch (err) {
@@ -529,13 +470,13 @@ export default function CheckoutPage() {
                 ? 'บันทึกหมายเลขคำสั่งซื้อไว้ คุณจะต้องใช้เพื่อตรวจสอบสถานะหรืออัปโหลดสลิปในภายหลัง'
                 : 'Save this reference — you will need it to check status or upload your slip later.'}
             </p>
-            <p className="text-sm text-ink-light leading-relaxed max-w-sm mx-auto">{t('orderConfirmed')}</p>
+            <p className="text-sm text-ink-light leading-relaxed max-w-sm mx-auto">{t('savedOrderAwaitingPayment')}</p>
           </div>
 
           {/* Items ordered */}
           {snapshotItems.length > 0 && (
             <div className="mb-6 border border-line bg-cream p-4">
-              <p className="font-heading text-sm mb-3 text-ink-muted uppercase tracking-wide">Your Order</p>
+              <p className="font-heading text-sm mb-3 text-ink-muted uppercase tracking-wide">{t('yourOrder')}</p>
               <div className="space-y-3">
                 {snapshotItems.map(item => (
                   <div key={item.id} className="flex items-center gap-3">
@@ -585,7 +526,7 @@ export default function CheckoutPage() {
             </div>
           ) : (
             <div className="mb-6 space-y-3">
-              <p className="font-heading text-sm text-ink-muted uppercase tracking-wide mb-1">Payment Details</p>
+              <p className="font-heading text-sm text-ink-muted uppercase tracking-wide mb-1">{t('paymentDetails')}</p>
               <div className="p-4 border border-line bg-offwhite">
                 <h3 className="font-heading text-sm mb-2">KBank / กสิกรไทย</h3>
                 <div className="text-sm space-y-1.5">
@@ -627,29 +568,18 @@ export default function CheckoutPage() {
             <p className="text-xs text-ink-light leading-relaxed">{t('pay24hBody')}</p>
           </div>
 
-          {/* If the slip upload failed mid-checkout (or if the customer skipped it),
-              always show a clear link to the public slip upload page so they can
-              send it at any time without needing an account. */}
-          {slipUploadWarning && (
-            <div className="mt-4 px-4 py-3 bg-rose/10 border border-rose/20 text-xs text-rose font-jost text-center leading-relaxed">
-              ⚠ {slipUploadWarning}
-            </div>
-          )}
-
           <div className="mt-4 mb-3 px-4 py-4 bg-sage/5 border border-sage/20 text-center">
             <p className="font-heading text-sm text-ink mb-1">
-              {slipFile && !slipUploadWarning ? 'Slip received ✓' : 'Send your payment slip'}
+              {t('sendPaymentSlip')}
             </p>
             <p className="text-xs text-ink-muted italic mb-3">
-              {slipFile && !slipUploadWarning
-                ? 'We have your slip. You can also re-upload it anytime from the link below.'
-                : 'After paying, upload a screenshot so we can confirm your order.'}
+              {t('afterPayingUpload')}
             </p>
             <Link
               href={`/slip-upload/${orderNumber}`}
               className="inline-block font-heading text-xs px-5 py-2 bg-sage text-offwhite hover:bg-sage-light transition-colors"
             >
-              {slipFile && !slipUploadWarning ? 'Re-upload slip' : 'Upload slip'}
+              {t('slip')}
             </Link>
           </div>
 
@@ -676,44 +606,28 @@ export default function CheckoutPage() {
         <h1 className="font-heading text-2xl font-normal mb-1">{t('checkoutTitle')}</h1>
         <p className="text-sm text-ink-muted mb-6">{t('checkoutSub')}</p>
 
-        {/* Order summary */}
+        {/* Server quote is shared by this summary and the payment button. */}
         <div className="border border-line p-4 mb-6 bg-cream">
-          {items.map(item => (
-            <div key={item.id} className="flex justify-between text-sm mb-1 text-ink-light">
-              <span className="truncate mr-4">
-                {item.title}
-                {item.condition && <span className="text-xs text-sage ml-1">({item.condition})</span>}
-              </span>
-              <span className="flex-shrink-0">
-                {isInternational ? `$${thbToUsd(item.price).toFixed(2)}` : `฿${item.price.toLocaleString()}`}
-              </span>
+          {items.map((item, index) => (
+            <div key={item.id} className="flex justify-between text-sm mb-1 text-ink-light gap-3">
+              <span>{item.title} x{item.quantity || 1} {item.condition && `(${item.condition})`}</span>
+              <span className="shrink-0">{quoteReady && serverQuote?.unit_amounts
+                ? quotedMoney(serverQuote.unit_amounts[index] * item.quantity)
+                : isInternational ? `$${(thbToUsd(item.price) * item.quantity).toFixed(2)} USD` : `฿${(item.price * item.quantity).toLocaleString()}`}</span>
             </div>
           ))}
-          {isInternational && shippingUsd !== null && (
-            <div className="flex justify-between text-sm mb-1 text-ink-light pt-1 border-t border-line/50 mt-1">
-              <span>{t('shippingEstimate')}</span>
-              <span className="flex-shrink-0">${shippingUsd.toFixed(2)} USD</span>
-            </div>
-          )}
-          {pointsRedeemed && showDiscountsInSummary && (
-            <div className="flex justify-between text-sm mb-1 pt-1 border-t border-line/50 mt-1" style={{ color: '#3a5832' }}>
-              <span>Points discount (100 pts)</span>
-              <span className="flex-shrink-0">-฿50</span>
-            </div>
-          )}
-          {voucherApplied && showDiscountsInSummary && (
-            <div className="flex justify-between text-sm mb-1 pt-1 border-t border-line/50 mt-1" style={{ color: '#3a5832' }}>
-              <span>Voucher ({voucherApplied.discount_percent}% off)</span>
-              <span className="flex-shrink-0">-฿{voucherApplied.discount_amount.toLocaleString()}</span>
-            </div>
-          )}
+          {isInternational && <div className="flex justify-between text-sm gap-3 mt-2">
+            <span>{t('shippingEstimate')}</span><span className="text-right">{form.dhlAccount.trim() ? t('shippingDhlBilled') : quoteReady && serverQuote ? quotedMoney(serverQuote.shipping || 0) : `$${(shippingUsd || 0).toFixed(2)} USD`}</span>
+          </div>}
+          {voucherApplied && <div className="flex justify-between text-sm mt-2 text-sage">
+            <span>{t('voucherDiscountLabel').replace('{percent}', String(voucherApplied.discount_percent))}</span>
+            <span>-{quoteReady && serverQuote ? quotedMoney(serverQuote.voucher_discount) : isInternational ? `$${thbToUsd(voucherApplied.discount_amount).toFixed(2)} USD` : `฿${voucherApplied.discount_amount.toLocaleString()}`}</span>
+          </div>}
+          {!isCard && pointsRedeemed && <div className="flex justify-between text-sm mt-2 text-sage"><span>{t('pointsDiscountLabel')}</span><span>-฿50</span></div>}
           <div className="flex justify-between font-heading text-base font-semibold pt-2 mt-2 border-t border-line">
-            <span>{t('total')}</span>
-            <span>
-              {isInternational && grandTotalUsd !== null
-                ? `$${grandTotalUsd.toFixed(2)} USD`
-                : `฿${(showDiscountsInSummary ? effectiveTotal : total).toLocaleString()}`}
-            </span>
+            <span>{t('total')}</span><span>{step === 'payment'
+              ? quoteReady && serverQuote ? quotedMoney(serverQuote.total) : t(quoteError ? 'quoteRetry' : 'quoteChecking')
+              : isInternational ? `$${(items.reduce((sum, item) => sum + thbToUsd(item.price) * item.quantity, 0) - thbToUsd(voucherApplied?.discount_amount || 0) + (shippingUsd || 0)).toFixed(2)} USD` : `฿${effectiveTotal.toLocaleString()}`}</span>
           </div>
           {isInternational && (
             <p className="text-xs text-ink-muted mt-2 italic">{t('internationalNote')}</p>
@@ -753,7 +667,7 @@ export default function CheckoutPage() {
         )}
 
         {/* Points redemption box */}
-        {step === 'details' && user && (profile?.points_balance || 0) >= 100 && !pointsDismissed && !pointsRedeemed && (
+        {step === 'details' && !isCard && user && (profile?.points_balance || 0) >= 100 && !pointsDismissed && !pointsRedeemed && (
           <div className="mb-5 px-4 py-3 bg-parchment border border-sand rounded-sm">
             <p className="font-jost text-sm text-bark mb-2">
               You have <span className="font-semibold text-moss">{profile?.points_balance} points</span> — redeem 100 points for a ฿50 discount?
@@ -774,7 +688,7 @@ export default function CheckoutPage() {
             </div>
           </div>
         )}
-        {step === 'details' && pointsRedeemed && (
+        {step === 'details' && !isCard && pointsRedeemed && (
           <div className="mb-5 px-4 py-2 rounded-sm font-jost text-xs" style={{ background: '#eef3ec', color: '#3a5832' }}>
             ✓ ฿50 discount applied (100 points)
           </div>
@@ -788,7 +702,7 @@ export default function CheckoutPage() {
               <select
                 id="co-country"
                 autoComplete="country"
-                className="w-full px-3 py-2.5 border border-line bg-cream font-body text-sm outline-none focus:border-sage"
+                className="w-full px-3 py-2.5 border border-line bg-cream font-body text-base sm:text-sm outline-none focus:border-sage"
                 value={form.country}
                 onChange={e => setForm({ ...form, country: e.target.value, province: '' })}
               >
@@ -806,14 +720,22 @@ export default function CheckoutPage() {
               )}
             </div>
 
+            {isInternational && <div className="mb-4">
+              <label htmlFor="co-dhl" className="block font-heading text-sm mb-1">{t('dhlAccountLabel')}</label>
+              <input id="co-dhl" inputMode="numeric" pattern="[0-9]{9}" maxLength={9} autoComplete="off"
+                className="w-full px-3 py-2.5 border border-line bg-cream font-body text-base sm:text-sm outline-none focus:border-sage"
+                value={form.dhlAccount} onChange={e => setForm({ ...form, dhlAccount: e.target.value })} />
+              <p className="text-xs text-ink-muted mt-1">{t('dhlAccountHint')}</p>
+            </div>}
+            {isCard && <p className="text-sm text-ink-muted mb-4">{t('pointsManualOnly')}</p>}
             {/* First + Last name */}
             <div className="grid grid-cols-2 gap-3 mb-4">
               <div>
-                <label htmlFor="co-fname" className="block font-heading text-sm mb-1">First Name *</label>
+                <label htmlFor="co-fname" className="block font-heading text-sm mb-1">{t('checkoutFirstName')} *</label>
                 <input
                   id="co-fname"
                   autoComplete="given-name"
-                  className="w-full px-3 py-2.5 border border-line bg-cream font-body text-sm outline-none focus:border-sage"
+                  className="w-full px-3 py-2.5 border border-line bg-cream font-body text-base sm:text-sm outline-none focus:border-sage"
                   placeholder="First name"
                   value={form.firstName}
                   onChange={e => setForm({ ...form, firstName: e.target.value })}
@@ -821,11 +743,11 @@ export default function CheckoutPage() {
                 />
               </div>
               <div>
-                <label htmlFor="co-lname" className="block font-heading text-sm mb-1">Last Name</label>
+                <label htmlFor="co-lname" className="block font-heading text-sm mb-1">{t('checkoutLastName')}</label>
                 <input
                   id="co-lname"
                   autoComplete="family-name"
-                  className="w-full px-3 py-2.5 border border-line bg-cream font-body text-sm outline-none focus:border-sage"
+                  className="w-full px-3 py-2.5 border border-line bg-cream font-body text-base sm:text-sm outline-none focus:border-sage"
                   placeholder="Last name"
                   value={form.lastName}
                   onChange={e => setForm({ ...form, lastName: e.target.value })}
@@ -839,7 +761,7 @@ export default function CheckoutPage() {
               <input
                 id="co-addr1"
                 autoComplete="address-line1"
-                className="w-full px-3 py-2.5 border border-line bg-cream font-body text-sm outline-none focus:border-sage"
+                className="w-full px-3 py-2.5 border border-line bg-cream font-body text-base sm:text-sm outline-none focus:border-sage"
                 placeholder="House no., street, soi"
                 value={form.addressLine1}
                 onChange={e => setForm({ ...form, addressLine1: e.target.value })}
@@ -851,7 +773,7 @@ export default function CheckoutPage() {
                 id="co-addr2"
                 autoComplete="address-line2"
                 aria-label="Apartment, suite, building (optional)"
-                className="w-full px-3 py-2.5 border border-line bg-cream font-body text-sm outline-none focus:border-sage"
+                className="w-full px-3 py-2.5 border border-line bg-cream font-body text-base sm:text-sm outline-none focus:border-sage"
                 placeholder="Apartment, suite, building (optional)"
                 value={form.addressLine2}
                 onChange={e => setForm({ ...form, addressLine2: e.target.value })}
@@ -861,11 +783,11 @@ export default function CheckoutPage() {
             {/* City / Province / Postal code */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
               <div>
-                <label htmlFor="co-city" className="block font-heading text-sm mb-1">City *</label>
+                <label htmlFor="co-city" className="block font-heading text-sm mb-1">{t('checkoutCity')} *</label>
                 <input
                   id="co-city"
                   autoComplete="address-level2"
-                  className="w-full px-3 py-2.5 border border-line bg-cream font-body text-sm outline-none focus:border-sage"
+                  className="w-full px-3 py-2.5 border border-line bg-cream font-body text-base sm:text-sm outline-none focus:border-sage"
                   placeholder="City"
                   value={form.city}
                   onChange={e => setForm({ ...form, city: e.target.value })}
@@ -873,16 +795,16 @@ export default function CheckoutPage() {
                 />
               </div>
               <div>
-                <label htmlFor="co-province" className="block font-heading text-sm mb-1">Province</label>
+                <label htmlFor="co-province" className="block font-heading text-sm mb-1">{t('checkoutProvince')}</label>
                 {!isInternational ? (
                   <select
                     id="co-province"
                     autoComplete="address-level1"
-                    className="w-full px-3 py-2.5 border border-line bg-cream font-body text-sm outline-none focus:border-sage"
+                    className="w-full px-3 py-2.5 border border-line bg-cream font-body text-base sm:text-sm outline-none focus:border-sage"
                     value={form.province}
                     onChange={e => setForm({ ...form, province: e.target.value })}
                   >
-                    <option value="">Province</option>
+                    <option value="">{t('checkoutProvince')}</option>
                     {THAI_PROVINCES.map(p => (
                       <option key={p} value={p}>{p}</option>
                     ))}
@@ -891,7 +813,7 @@ export default function CheckoutPage() {
                   <input
                     id="co-province"
                     autoComplete="address-level1"
-                    className="w-full px-3 py-2.5 border border-line bg-cream font-body text-sm outline-none focus:border-sage"
+                    className="w-full px-3 py-2.5 border border-line bg-cream font-body text-base sm:text-sm outline-none focus:border-sage"
                     placeholder="State / Region"
                     value={form.province}
                     onChange={e => setForm({ ...form, province: e.target.value })}
@@ -899,13 +821,13 @@ export default function CheckoutPage() {
                 )}
               </div>
               <div>
-                <label htmlFor="co-postal" className="block font-heading text-sm mb-1">Postal Code</label>
+                <label htmlFor="co-postal" className="block font-heading text-sm mb-1">{t('checkoutPostal')}</label>
                 <input
                   id="co-postal"
                   autoComplete="postal-code"
-                  inputMode="numeric"
-                  className="w-full px-3 py-2.5 border border-line bg-cream font-body text-sm outline-none focus:border-sage"
-                  placeholder="10xxx"
+                  inputMode={isInternational ? 'text' : 'numeric'}
+                  className="w-full px-3 py-2.5 border border-line bg-cream font-body text-base sm:text-sm outline-none focus:border-sage"
+                  placeholder={isInternational ? t('postalInternationalPlaceholder') : '10xxx'}
                   value={form.postalCode}
                   onChange={e => setForm({ ...form, postalCode: e.target.value })}
                 />
@@ -919,7 +841,7 @@ export default function CheckoutPage() {
                 id="co-phone"
                 type="tel"
                 autoComplete="tel"
-                className="w-full px-3 py-2.5 border border-line bg-cream font-body text-sm outline-none focus:border-sage"
+                className="w-full px-3 py-2.5 border border-line bg-cream font-body text-base sm:text-sm outline-none focus:border-sage"
                 placeholder="08x-xxx-xxxx"
                 value={form.phone}
                 onChange={e => setForm({ ...form, phone: e.target.value })}
@@ -928,28 +850,20 @@ export default function CheckoutPage() {
             </div>
             <div className="mb-4">
               <label htmlFor="co-email" className="block font-heading text-sm mb-1">
-                {t('email')}{' '}
-                <span className="text-[11px] text-sage font-normal normal-case">
-                  ({lang === 'th' ? 'แนะนำ' : 'recommended'})
-                </span>
+                {t('email')} *
               </label>
               <input
                 id="co-email"
                 type="email"
+                required
                 autoComplete="email"
-                className="w-full px-3 py-2.5 border border-line bg-cream font-body text-sm outline-none focus:border-sage"
+                className="w-full px-3 py-2.5 border border-line bg-cream font-body text-base sm:text-sm outline-none focus:border-sage"
                 placeholder="you@example.com"
                 value={form.email}
                 onChange={e => setForm({ ...form, email: e.target.value })}
               />
               <p className="text-[11px] text-ink-muted italic mt-1 leading-snug">
-                {form.email
-                  ? (lang === 'th'
-                      ? 'เราจะส่งอีเมลยืนยันคำสั่งซื้อและลิงก์สำหรับอัปโหลดสลิปให้คุณ'
-                      : 'We will email you a confirmation and a direct link to upload your payment slip.')
-                  : (lang === 'th'
-                      ? '⚠ หากไม่มีอีเมล คุณจะต้องจดจำหมายเลขคำสั่งซื้อของคุณเพื่อตรวจสอบสถานะในภายหลัง'
-                      : '⚠ Without an email, you will need to remember your order number to check status later.')}
+                {t('checkoutEmailHint')}
               </p>
             </div>
             <div className="mb-4">
@@ -957,14 +871,14 @@ export default function CheckoutPage() {
               <input
                 id="co-note"
                 autoComplete="off"
-                className="w-full px-3 py-2.5 border border-line bg-cream font-body text-sm outline-none focus:border-sage"
+                className="w-full px-3 py-2.5 border border-line bg-cream font-body text-base sm:text-sm outline-none focus:border-sage"
                 value={form.note}
                 onChange={e => setForm({ ...form, note: e.target.value })}
               />
             </div>
             {/* Voucher code */}
             <div className="mb-4">
-              <label className="block font-heading text-sm mb-1">Voucher Code</label>
+              <label className="block font-heading text-sm mb-1">{t('checkoutVoucher')}</label>
               {voucherApplied ? (
                 <div className="flex items-center justify-between px-3 py-2.5 border border-line rounded-sm" style={{ background: '#eef3ec' }}>
                   <span className="font-jost text-sm" style={{ color: '#3a5832' }}>
@@ -982,7 +896,7 @@ export default function CheckoutPage() {
                 <div className="flex gap-2">
                   <input
                     type="text"
-                    className="flex-1 px-3 py-2.5 border border-line bg-cream font-mono text-sm uppercase outline-none focus:border-sage"
+                    className="flex-1 px-3 py-2.5 border border-line bg-cream font-mono text-base sm:text-sm uppercase outline-none focus:border-sage"
                     placeholder="Enter code"
                     value={voucherCode}
                     onChange={e => { setVoucherCode(e.target.value.toUpperCase()); setVoucherError('') }}
@@ -1011,6 +925,9 @@ export default function CheckoutPage() {
 
         {step === 'payment' && (
           <div>
+            <button type="button" onClick={() => setStep('details')} className="text-sage underline mb-4 text-base sm:text-sm">{t('editDetails')}</button>
+            {isCard && <p className="text-sm text-ink-muted mb-4">{t('pointsManualOnly')}</p>}
+            {quoteError && <button type="button" onClick={fetchQuote} className="text-rose underline mb-4">{t('quoteRetry')}</button>}
             {/* Thai customers: PromptPay + bank transfer flow (existing).
                 International customers: skip everything in this branch
                 and render the Stripe redirect card below. */}
@@ -1048,100 +965,10 @@ export default function CheckoutPage() {
                   </button>
                 ))}
               </div>
-              {/* Discounts (voucher / points) currently only apply to
-                  PromptPay + Bank Transfer. Surface this when a discount
-                  is active so TH customers don't pick Card and silently
-                  lose their discount. */}
-              {hasActiveDiscount && (
-                <p className="text-xs text-bark/70 italic mt-2">
-                  {t('cardNoDiscountNote')}
-                </p>
-              )}
+
             </div>
 
-            {/* PromptPay QR */}
-            {payMethod === 'promptpay' && (
-              <div className="text-center mb-6 p-6 border border-line bg-offwhite">
-                <h3 className="font-heading text-base mb-1">{t('promptpayTitle')}</h3>
-                <p className="text-sm text-ink-muted mb-1">
-                  ศศิวิมล แก้วกมล (Sasiwimol Kaewkamol)
-                </p>
-                <p className="text-sm text-ink-muted mb-4">
-                  {t('promptpayAmount')}: {transferAmountDisplay()}
-                </p>
-                <Image src="/images/promptpay-qr.jpg" alt="PromptPay QR" width={280} height={280} className="mx-auto mb-3" />
-                <p className="text-xs text-ink-muted">{t('promptpayInstructions')}</p>
-              </div>
-            )}
-
-            {/* Bank Transfer */}
-            {payMethod === 'transfer' && (
-              <div className="mb-6 space-y-4">
-                {/* KBank */}
-                <div className="p-5 border border-line bg-offwhite">
-                  <h3 className="font-heading text-base mb-3">
-                    {t('bankTitle')} - KBank / กสิกรไทย
-                  </h3>
-                  <div className="text-sm space-y-2">
-                    <div className="flex justify-between gap-3">
-                      <span className="text-ink-muted shrink-0">{t('bankAccount')}:</span>
-                      <span className="font-medium font-mono whitespace-nowrap">021-3-24417-5</span>
-                    </div>
-                    <div className="flex justify-between gap-3">
-                      <span className="text-ink-muted shrink-0">{t('bankHolder')}:</span>
-                      <span className="font-medium text-right min-w-0 break-words">ศศิวิมล แก้วกมล</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Krungsri */}
-                <div className="p-5 border border-line bg-offwhite">
-                  <h3 className="font-heading text-base mb-3">
-                    {t('bankTitle')} - Krungsri / กรุงศรี
-                  </h3>
-                  <div className="text-sm space-y-2">
-                    <div className="flex justify-between gap-3">
-                      <span className="text-ink-muted shrink-0">{t('bankAccount')}:</span>
-                      <span className="font-medium font-mono whitespace-nowrap">719-1-26847-2</span>
-                    </div>
-                    <div className="flex justify-between gap-3">
-                      <span className="text-ink-muted shrink-0">{t('bankHolder')}:</span>
-                      <span className="font-medium text-right min-w-0 break-words">ศศิวิมล แก้วกมล (Sasiwimol Kaewkamol)</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Total */}
-                <div className="p-4 bg-sage/5 border border-sage/20 text-center">
-                  <span className="text-sm text-ink-light">{t('promptpayAmount')}: </span>
-                  <span className="font-heading text-xl">{transferAmountDisplay()}</span>
-                </div>
-              </div>
-            )}
-
-            {/* Slip Upload — hidden when Card is selected (irrelevant for
-                Stripe payments). */}
-            {payMethod !== 'stripe' && (
-              <div className="mb-6">
-                <label className="block font-heading text-sm mb-2">{t('slip')}</label>
-                <label className="block border-2 border-dashed border-line p-6 text-center cursor-pointer hover:border-sage transition-colors">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={handleSlipUpload}
-                  />
-                  {slipPreview ? (
-                    <div className="max-w-[200px] mx-auto">
-                      <Image src={slipPreview} alt="Payment slip" width={200} height={300} className="w-full border border-line" />
-                    </div>
-                  ) : (
-                    <p className="text-sm text-ink-muted">📎 {t('slipClick')}</p>
-                  )}
-                </label>
-                <p className="text-xs text-ink-muted mt-1">{t('slipLater')}</p>
-              </div>
-            )}
+            {payMethod !== 'stripe' && <p className="text-sm text-ink-light mb-4">{t('reserveBeforePayment')}</p>}
 
             {/* Place Order button — only for PromptPay/Bank Transfer. The
                 Stripe card below has its own redirect button. */}
@@ -1162,10 +989,10 @@ export default function CheckoutPage() {
                     unverified client-side total. */}
                 <button
                   onClick={handlePlaceOrder}
-                  disabled={submitting || !serverQuote}
+                  disabled={submitting || !quoteReady}
                   className="w-full py-3 bg-sage text-offwhite font-heading text-sm hover:bg-sage-light transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {submitting ? '...' : t('placeOrder')}
+                  {submitting ? '...' : t('reserveAndPay')}
                 </button>
                 <p className="text-xs text-ink-muted text-center mt-3">
                   📦 {t('shippedMonday')}
@@ -1179,12 +1006,8 @@ export default function CheckoutPage() {
                 (always) and TH customers who picked Card. Same handler,
                 amount/disabled state varies by currency. */}
             {(isInternational || payMethod === 'stripe') && (() => {
-              const stripeAmountLabel = isInternational
-                ? (grandTotalUsd !== null ? `$${grandTotalUsd.toFixed(2)}` : '')
-                : `฿${total.toLocaleString()}`
-              const stripeAmountReady = isInternational
-                ? grandTotalUsd !== null
-                : total > 0
+              const stripeAmountLabel = quoteReady && serverQuote ? quotedMoney(serverQuote.total) : ''
+              const stripeAmountReady = quoteReady && (serverQuote?.total || 0) > 0
               return (
                 <div className="mb-6 p-6 border border-line bg-offwhite">
                   <h3 className="font-heading text-base mb-2">🔒 {t('stripeRedirectHeading')}</h3>
