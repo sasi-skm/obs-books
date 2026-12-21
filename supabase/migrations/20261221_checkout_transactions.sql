@@ -38,6 +38,9 @@ BEGIN
       RAISE EXCEPTION 'Book no longer available: %', v_book.title;
     END IF;
     v_conditions := v_book.condition_copies;
+    IF v_condition IS NULL AND v_conditions IS NOT NULL AND v_conditions <> '{}'::jsonb THEN
+      RAISE EXCEPTION 'Condition required: %', v_book.title;
+    END IF;
     IF v_condition IS NOT NULL AND v_conditions IS NOT NULL AND v_conditions <> '{}'::jsonb THEN
       IF coalesce((v_conditions->>v_condition)::integer, 0) < v_qty THEN
         RAISE EXCEPTION 'Condition no longer available: %', v_book.title;
