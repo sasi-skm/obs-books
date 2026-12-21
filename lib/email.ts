@@ -2,6 +2,12 @@ import { formatOrderTotal } from '@/lib/shipping'
 import { t } from '@/lib/translations'
 import { resend, FROM_EMAIL } from './resend'
 
+// Escape customer text before converting newlines into HTML breaks.
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+}
+
 // ── Base HTML template ────────────────────────────────────────────────────────
 function baseTemplate(content: string): string {
   return `<!DOCTYPE html>
@@ -57,7 +63,7 @@ function benefitRow(icon: string, text: string): string {
   return `<tr><td style="padding:6px 0;"><span style="color:#4a6741;">${icon}</span> <span style="font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;">${text}</span></td></tr>`
 }
 function ctaButton(text: string, href: string): string {
-  return `<a href="${href}" style="display:inline-block;margin-top:20px;padding:12px 28px;background:#4a6741;color:#f5f0e6;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;letter-spacing:1px;text-decoration:none;text-transform:uppercase;">${text}</a>`
+  return `<a href="${escapeHtml(href)}" style="display:inline-block;margin-top:20px;padding:12px 28px;background:#4a6741;color:#f5f0e6;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;letter-spacing:1px;text-decoration:none;text-transform:uppercase;">${text}</a>`
 }
 
 // ── Welcome email ─────────────────────────────────────────────────────────────
@@ -77,7 +83,7 @@ export async function sendWelcomeEmail({
     : 'Your first PDF flower letter will arrive by email within the month.'
 
   const content = `
-    ${h1(`Welcome to The Flower Letter, ${name} 🌸`)}
+    ${h1(`Welcome to The Flower Letter, ${escapeHtml(name)} 🌸`)}
     ${divider()}
     ${p(`Thank you so much for subscribing. You are now part of a small, thoughtful community of book lovers who receive a monthly botanical letter — curated with care, sent with love.`)}
     ${p(`<strong>Your plan:</strong> ${planLabel} — active until ${expiry}`)}
@@ -110,7 +116,7 @@ export async function sendBirthdayEmail({
   expiresEnd: string
 }) {
   const content = `
-    ${h1(`Happy Birthday, ${name}! 🌸`)}
+    ${h1(`Happy Birthday, ${escapeHtml(name)}! 🌸`)}
     ${divider()}
     ${p(`From all of us at OBS Books — wishing you a wonderful birthday filled with beautiful books and botanical discoveries.`)}
     ${p(`As a subscriber, you have a special birthday gift waiting:`)}
@@ -148,7 +154,7 @@ export async function sendRenewalReminderEmail({
     : 'Your Flower Letter subscription expires soon 🌿'
 
   const content = `
-    ${h1(urgent ? `${name}, your subscription expires tomorrow` : `Your subscription is ending soon, ${name}`)}
+    ${h1(urgent ? `${escapeHtml(name)}, your subscription expires tomorrow` : `Your subscription is ending soon, ${escapeHtml(name)}`)}
     ${divider()}
     ${urgent
       ? p(`This is a friendly reminder that your Flower Letter subscription expires <strong>tomorrow, ${expiresAt}</strong>.`)
@@ -163,7 +169,7 @@ export async function sendRenewalReminderEmail({
 // ── Expiry email ──────────────────────────────────────────────────────────────
 export async function sendExpiryEmail({ to, name }: { to: string; name: string }) {
   const content = `
-    ${h1(`Your subscription has ended, ${name}`)}
+    ${h1(`Your subscription has ended, ${escapeHtml(name)}`)}
     ${divider()}
     ${p(`Your Flower Letter subscription has come to an end. Thank you so much for being part of our little botanical community — it has meant the world to us.`)}
     ${p(`We hope the letters and member benefits brought some joy. Whenever you are ready, you are always welcome to come back.`)}
@@ -192,7 +198,7 @@ export async function sendOrderConfirmationEmail({
 }) {
   const itemRows = items.map(item =>
     `<tr>
-      <td style="padding:6px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;">${item.title}${item.condition ? ` <span style="color:#4a6741;font-size:11px;">(${item.condition})</span>` : ''}${item.quantity > 1 ? ` ×${item.quantity}` : ''}</td>
+      <td style="padding:6px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;">${escapeHtml(item.title)}${item.condition ? ` <span style="color:#4a6741;font-size:11px;">(${escapeHtml(item.condition)})</span>` : ''}${item.quantity > 1 ? ` ×${item.quantity}` : ''}</td>
       <td style="padding:6px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;text-align:right;">฿${(item.price * item.quantity).toLocaleString()}</td>
     </tr>`
   ).join('')
@@ -211,11 +217,11 @@ export async function sendOrderConfirmationEmail({
       </div>`
 
   const content = `
-    ${h1(`Thank you, ${customerName} 🌿`)}
+    ${h1(`Thank you, ${escapeHtml(customerName)} 🌿`)}
     ${divider()}
     ${p(`Your order has been placed successfully. Please complete your payment to confirm the order.`)}
     <p style="margin:0 0 6px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:12px;letter-spacing:2px;color:#8a7d65;text-transform:uppercase;">Order Reference</p>
-    <p style="margin:0 0 20px;font-family:'Georgia',serif;font-size:22px;color:#4a6741;font-weight:400;">${orderNumber}</p>
+    <p style="margin:0 0 20px;font-family:'Georgia',serif;font-size:22px;color:#4a6741;font-weight:400;">${escapeHtml(orderNumber)}</p>
     <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:4px;">
       ${itemRows}
       <tr><td colspan="2" style="padding-top:10px;border-top:1px solid #d6cdb8;"></td></tr>
@@ -230,9 +236,9 @@ export async function sendOrderConfirmationEmail({
         <strong>⏰ Please complete payment within 24 hours.</strong> Orders that are not paid within 24 hours are automatically cancelled and the books return to the shop for other customers.
       </p>
     </div>
-    ${p(`<strong>Shipping to:</strong> ${shippingAddress.replace(/\n/g, ', ')}`)}
+    ${p(`<strong>Shipping to:</strong> ${escapeHtml(shippingAddress).replace(/\r?\n/g, ', ')}`)}
     ${p(`After paying, please upload your payment slip so we can confirm your order:`)}
-    ${ctaButton('Upload Payment Slip', `${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.obsbooks.com'}/slip-upload/${orderNumber}`)}
+    ${ctaButton('Upload Payment Slip', `${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.obsbooks.com'}/slip-upload/${escapeHtml(orderNumber)}`)}
     <p style="margin:14px 0 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:11px;color:#8a7d65;text-align:center;">
       No account required — this link is unique to your order.
     </p>
@@ -283,8 +289,8 @@ export async function sendStripeOrderConfirmationEmail({
   const itemRows = items.map(item =>
     `<tr>
       <td style="padding:6px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;">
-        ${item.title}${item.quantity > 1 ? ` &times;${item.quantity}` : ''}
-        ${item.condition ? `<br/><span style="color:#4a6741;font-size:11px;">${item.condition}</span>` : ''}
+        ${escapeHtml(item.title)}${item.quantity > 1 ? ` &times;${item.quantity}` : ''}
+        ${item.condition ? `<br/><span style="color:#4a6741;font-size:11px;">${escapeHtml(item.condition)}</span>` : ''}
       </td>
       <td style="padding:6px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;text-align:right;vertical-align:top;">${formatMoney(item.subtotal)}</td>
     </tr>`
@@ -299,7 +305,7 @@ export async function sendStripeOrderConfirmationEmail({
   </tr>` : ''
 
   const formattedAddress = shippingAddress
-    ? shippingAddress.replace(/\n/g, '<br/>')
+    ? escapeHtml(shippingAddress).replace(/\r?\n/g, '<br/>')
     : ''
 
   // Currency-aware "what happens next" — drop the DHL/international
@@ -319,19 +325,19 @@ export async function sendStripeOrderConfirmationEmail({
   ).join('')
 
   const content = `
-    ${h1(`Thank you for your order, ${firstName} 🌿`)}
+    ${h1(`Thank you for your order, ${escapeHtml(firstName)} 🌿`)}
     ${divider()}
     ${p(`We've received your payment of <strong>${formatMoney(total)}${totalSuffix}</strong> and your order is confirmed. We're so glad to be sending these treasures your way.`)}
 
     <p style="margin:0 0 6px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:12px;letter-spacing:2px;color:#8a7d65;text-transform:uppercase;">Order Reference</p>
-    <p style="margin:0 0 24px;font-family:'Georgia',serif;font-size:22px;color:#4a6741;font-weight:400;">${orderNumber}</p>
+    <p style="margin:0 0 24px;font-family:'Georgia',serif;font-size:22px;color:#4a6741;font-weight:400;">${escapeHtml(orderNumber)}</p>
 
     <p style="margin:0 0 6px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:12px;letter-spacing:2px;color:#8a7d65;text-transform:uppercase;">Your Order</p>
     <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;padding:14px 16px;background:#fdf8f2;border:1px solid #d6cdb8;">
       ${itemRows}
       ${shippingRow}
       ${voucherDiscount > 0 ? `<tr><td>${t('voucherAmountLabel', 'en')}</td><td style="text-align:right;">-${formatMoney(voucherDiscount)}</td></tr>` : ''}
-      ${dhlAccount ? `<tr><td colspan="2">${t('shippingDhlBilled', 'en')} (${dhlAccount})</td></tr>` : ''}
+      ${dhlAccount ? `<tr><td colspan="2">${t('shippingDhlBilled', 'en')} (${escapeHtml(dhlAccount)})</td></tr>` : ''}
       <tr><td colspan="2" style="padding-top:10px;border-top:1px solid #d6cdb8;"></td></tr>
       <tr>
         <td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;">Total</td>
@@ -349,7 +355,7 @@ export async function sendStripeOrderConfirmationEmail({
       ${nextStepsHtml}
     </table>
 
-    ${ctaButton('Track Order', `${siteUrl}/track?order=${orderNumber}`)}
+    ${ctaButton('Track Order', `${siteUrl}/track?order=${escapeHtml(orderNumber)}`)}
 
     <p style="margin:24px 0 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;line-height:1.7;">If you have any questions, just reply to this email and Sasi will get back to you personally.</p>
     <p style="margin:24px 0 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:12px;color:#8a7d65;font-style:italic;">With warm wishes from Bangkok,<br/>Sasi at OBS Books 🌿</p>
@@ -397,24 +403,24 @@ export async function sendAdminNewOrderEmail({
   const paymentLabel = paymentLabels[paymentMethod] || paymentMethod
 
   const itemList = items.map(i =>
-    `<tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;">${i.title}${i.condition ? ` (${i.condition})` : ''}${i.quantity > 1 ? ` ×${i.quantity}` : ''}</td><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;text-align:right;">฿${(i.price * i.quantity).toLocaleString()}</td></tr>`
+    `<tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;">${escapeHtml(i.title)}${i.condition ? ` (${escapeHtml(i.condition)})` : ''}${i.quantity > 1 ? ` ×${i.quantity}` : ''}</td><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;text-align:right;">฿${(i.price * i.quantity).toLocaleString()}</td></tr>`
   ).join('')
 
   const content = `
-    ${h1(`New Order: ${orderNumber}`)}
+    ${h1(`New Order: ${escapeHtml(orderNumber)}`)}
     ${divider()}
-    ${reconcileNote ? `<p style="margin:0 0 16px;padding:12px 14px;background:#fdf1f2;border:1px solid #B4636E;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#8a3a44;">⚠ ${reconcileNote}</p>` : ''}
+    ${reconcileNote ? `<p style="margin:0 0 16px;padding:12px 14px;background:#fdf1f2;border:1px solid #B4636E;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#8a3a44;">⚠ ${escapeHtml(reconcileNote)}</p>` : ''}
     <table cellpadding="0" cellspacing="0" style="margin-bottom:20px;padding:16px;background:#fdf8f2;border:1px solid #d6cdb8;width:100%;">
-      <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Customer:</strong> ${customerName}</td></tr>
-      ${customerPhone ? `<tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Phone:</strong> ${customerPhone}</td></tr>` : ''}
-      ${customerEmail ? `<tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Email:</strong> ${customerEmail}</td></tr>` : ''}
+      <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Customer:</strong> ${escapeHtml(customerName)}</td></tr>
+      ${customerPhone ? `<tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Phone:</strong> ${escapeHtml(customerPhone)}</td></tr>` : ''}
+      ${customerEmail ? `<tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Email:</strong> ${escapeHtml(customerEmail)}</td></tr>` : ''}
       <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Payment:</strong> ${paymentLabel}</td></tr>
     </table>
     <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:16px;">${itemList}
       <tr><td colspan="2" style="padding-top:8px;border-top:1px solid #d6cdb8;"></td></tr>
       <tr><td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;">Total</td><td style="font-family:'Georgia',serif;font-size:15px;color:#2c2416;font-weight:600;text-align:right;">${formattedTotal}</td></tr>
     </table>
-    ${dhlAccount ? p(`${t('shippingDhlBilled', 'en')}: ${dhlAccount}`) : ''}
+    ${dhlAccount ? p(`${t('shippingDhlBilled', 'en')}: ${escapeHtml(dhlAccount)}`) : ''}
     ${currency === 'USD' ? `<p style="margin:14px 0 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:11px;color:#8a7d65;font-style:italic;">Total in USD via Stripe. Items shown in shop currency (THB).</p>` : ''}
     ${ctaButton('View in Admin', `${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.obsbooks.com'}/admin/orders`)}
   `
@@ -444,12 +450,12 @@ export async function sendAdminSlipUploadedEmail({
     ${divider()}
     ${p(`A customer has uploaded their payment slip. Please verify and confirm the order.`)}
     <table cellpadding="0" cellspacing="0" style="margin-bottom:20px;padding:16px;background:#fdf8f2;border:1px solid #d6cdb8;width:100%;">
-      <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Order:</strong> ${orderNumber}</td></tr>
-      <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Customer:</strong> ${customerName}</td></tr>
-      <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Phone:</strong> ${customerPhone}</td></tr>
+      <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Order:</strong> ${escapeHtml(orderNumber)}</td></tr>
+      <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Customer:</strong> ${escapeHtml(customerName)}</td></tr>
+      <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Phone:</strong> ${escapeHtml(customerPhone)}</td></tr>
       <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Amount:</strong> ${formatOrderTotal({ total_amount: totalAmount, currency: 'THB' })}</td></tr>
     </table>
-    <p style="margin:0 0 16px;"><a href="${slipUrl}" style="color:#4a6741;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;">View Payment Slip</a></p>
+    <p style="margin:0 0 16px;"><a href="${escapeHtml(slipUrl)}" style="color:#4a6741;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;">View Payment Slip</a></p>
     ${ctaButton('Confirm in Admin', `${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.obsbooks.com'}/admin/orders`)}
   `
   await resend.emails.send({
@@ -490,36 +496,36 @@ export async function sendOrderStatusEmail({
   }
 
   const subjects: Record<string, string> = {
-    paid: `Your payment is confirmed — ${orderNumber} 🌿`,
-    shipped: `Your order is on its way — ${orderNumber} 📦`,
-    delivered: `Your books have arrived — ${orderNumber} 🌸`,
-    refunded: `Refund processed — ${orderNumber}`,
+    paid: `Your payment is confirmed — ${escapeHtml(orderNumber)} 🌿`,
+    shipped: `Your order is on its way — ${escapeHtml(orderNumber)} 📦`,
+    delivered: `Your books have arrived — ${escapeHtml(orderNumber)} 🌸`,
+    refunded: `Refund processed — ${escapeHtml(orderNumber)}`,
   }
 
   const bodies: Record<string, string> = {
     paid: `
-      ${h1(`Payment confirmed, ${customerName} 🌿`)}
+      ${h1(`Payment confirmed, ${escapeHtml(customerName)} 🌿`)}
       ${divider()}
-      ${p(`Great news — we have received your payment for order <strong>${orderNumber}</strong> (${formattedTotal}). We are now carefully packing your books.`)}
+      ${p(`Great news — we have received your payment for order <strong>${escapeHtml(orderNumber)}</strong> (${formattedTotal}). We are now carefully packing your books.`)}
       ${p(`We will send you another email as soon as your order is shipped.`)}
       ${ctaButton('View My Order', `${siteUrl}/account`)}
       <p style="margin:24px 0 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:12px;color:#8a7d65;font-style:italic;">With love from Bangkok — Sasi at OBS Books 🌿</p>
     `,
     shipped: `
-      ${h1(`Your order is on its way, ${customerName}! 📦`)}
+      ${h1(`Your order is on its way, ${escapeHtml(customerName)}! 📦`)}
       ${divider()}
       ${p(`Your books have been packed with care and handed over to the courier. Here are your shipping details:`)}
       <table cellpadding="0" cellspacing="0" style="margin:20px 0;padding:16px;background:#eef3ec;border-left:3px solid #4a6741;width:100%;">
-        <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Order:</strong> ${orderNumber}</td></tr>
+        <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Order:</strong> ${escapeHtml(orderNumber)}</td></tr>
         <tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Courier:</strong> ${courierNames[courier || ''] || courier || 'Standard shipping'}</td></tr>
-        ${trackingNumber ? `<tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Tracking:</strong> <span style="font-family:monospace;">${trackingNumber}</span></td></tr>` : ''}
+        ${trackingNumber ? `<tr><td style="padding:4px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;"><strong>Tracking:</strong> <span style="font-family:monospace;">${escapeHtml(trackingNumber)}</span></td></tr>` : ''}
       </table>
       ${p(`You can track your order anytime from your account page.`)}
-      ${ctaButton('Track My Order', `${siteUrl}/track?order=${orderNumber}`)}
+      ${ctaButton('Track My Order', `${siteUrl}/track?order=${escapeHtml(orderNumber)}`)}
       <p style="margin:24px 0 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:12px;color:#8a7d65;font-style:italic;">With love from Bangkok — Sasi at OBS Books 🌿</p>
     `,
     delivered: `
-      ${h1(`Your books have arrived, ${customerName}! 🌸`)}
+      ${h1(`Your books have arrived, ${escapeHtml(customerName)}! 🌸`)}
       ${divider()}
       ${p(`We hope your books arrived safely and bring you much joy. Thank you so much for supporting OBS Books.`)}
       ${p(`If you enjoyed your purchase, we would love to hear your thoughts — reviews help other book lovers discover these treasures.`)}
@@ -527,9 +533,9 @@ export async function sendOrderStatusEmail({
       <p style="margin:24px 0 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:12px;color:#8a7d65;font-style:italic;">With warmth from Bangkok — Sasi at OBS Books 🌿</p>
     `,
     refunded: `
-      ${h1(`Refund processed, ${customerName} 🌿`)}
+      ${h1(`Refund processed, ${escapeHtml(customerName)} 🌿`)}
       ${divider()}
-      ${p(`Your refund of <strong>${formattedTotal}</strong> for order <strong>${orderNumber}</strong> has been processed.`)}
+      ${p(`Your refund of <strong>${formattedTotal}</strong> for order <strong>${escapeHtml(orderNumber)}</strong> has been processed.`)}
       ${p(`The amount will appear on your card statement within <strong>5–10 business days</strong>, depending on your bank.`)}
       ${p(`If you do not see the refund within that window, please reply to this email and we will look into it together.`)}
       ${p(`Thank you for shopping with OBS Books — we hope to see you again.`)}
@@ -568,7 +574,7 @@ export async function sendFullCancellationEmail({
 
   const itemRows = items.map(item =>
     `<tr>
-      <td style="padding:6px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;">${item.title}${item.quantity && item.quantity > 1 ? ` x${item.quantity}` : ''}</td>
+      <td style="padding:6px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;">${escapeHtml(item.title)}${item.quantity && item.quantity > 1 ? ` x${item.quantity}` : ''}</td>
       <td style="padding:6px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;text-align:right;">฿${(item.price * (item.quantity || 1)).toLocaleString()}</td>
     </tr>`
   ).join('')
@@ -584,8 +590,8 @@ export async function sendFullCancellationEmail({
     const content = `
       ${h1(`คำสั่งซื้อถูกยกเลิก`)}
       ${divider()}
-      ${p(`เรียน ${firstName}`)}
-      ${p(`เราต้องขออภัยเป็นอย่างยิ่งที่ต้องแจ้งว่าคำสั่งซื้อหมายเลข <strong>${orderNumber}</strong> ของคุณถูกยกเลิกแล้ว ทางร้านต้องขออภัยในความไม่สะดวกด้วยนะคะ`)}
+      ${p(`เรียน ${escapeHtml(firstName)}`)}
+      ${p(`เราต้องขออภัยเป็นอย่างยิ่งที่ต้องแจ้งว่าคำสั่งซื้อหมายเลข <strong>${escapeHtml(orderNumber)}</strong> ของคุณถูกยกเลิกแล้ว ทางร้านต้องขออภัยในความไม่สะดวกด้วยนะคะ`)}
       <table width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;padding:16px;background:#fdf8f2;border:1px solid #d6cdb8;">
         ${itemRows}
         <tr><td colspan="2" style="padding-top:10px;border-top:1px solid #d6cdb8;"></td></tr>
@@ -613,8 +619,8 @@ export async function sendFullCancellationEmail({
     const content = `
       ${h1(`Order Cancelled`)}
       ${divider()}
-      ${p(`Dear ${firstName},`)}
-      ${p(`We are very sorry to let you know that your order <strong>${orderNumber}</strong> has been cancelled. We understand this is disappointing and we sincerely apologise.`)}
+      ${p(`Dear ${escapeHtml(firstName)},`)}
+      ${p(`We are very sorry to let you know that your order <strong>${escapeHtml(orderNumber)}</strong> has been cancelled. We understand this is disappointing and we sincerely apologise.`)}
       <table width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;padding:16px;background:#fdf8f2;border:1px solid #d6cdb8;">
         ${itemRows}
         <tr><td colspan="2" style="padding-top:10px;border-top:1px solid #d6cdb8;"></td></tr>
@@ -680,7 +686,7 @@ export async function sendPartialCancellationEmail({
       const cancelTag = lang === 'th' ? 'ยกเลิก' : 'cancelled'
       return `<tr>
         <td style="padding:6px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;">
-          ${item.title}${qty > 1 ? ` x${qty}` : ''}
+          ${escapeHtml(item.title)}${qty > 1 ? ` x${qty}` : ''}
           <span style="display:inline-block;margin-left:6px;padding:1px 6px;background:#fde8e8;color:#b4636e;font-size:10px;border-radius:2px;">${cancelTag}</span>
           <br/><span style="font-size:11px;color:#8a7d65;font-style:italic;">${reasonText}</span>
         </td>
@@ -690,7 +696,7 @@ export async function sendPartialCancellationEmail({
       const shipTag = lang === 'th' ? 'จัดส่งวันจันทร์' : 'ships Monday'
       return `<tr>
         <td style="padding:6px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;">
-          ${item.title}${qty > 1 ? ` x${qty}` : ''}
+          ${escapeHtml(item.title)}${qty > 1 ? ` x${qty}` : ''}
           <span style="display:inline-block;margin-left:6px;padding:1px 6px;background:#eef3ec;color:#4a6741;font-size:10px;border-radius:2px;">${shipTag}</span>
         </td>
         <td style="padding:6px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;text-align:right;">฿${(item.price * qty).toLocaleString()}</td>
@@ -714,8 +720,8 @@ export async function sendPartialCancellationEmail({
     const content = `
       ${h1(`อัปเดตคำสั่งซื้อ`)}
       ${divider()}
-      ${p(`เรียน ${firstName}`)}
-      ${p(`เราขอแจ้งให้ทราบว่าสินค้าบางรายการในคำสั่งซื้อหมายเลข <strong>${orderNumber}</strong> ของคุณไม่สามารถจัดส่งได้ ขออภัยในความไม่สะดวกอย่างยิ่งค่ะ`)}
+      ${p(`เรียน ${escapeHtml(firstName)}`)}
+      ${p(`เราขอแจ้งให้ทราบว่าสินค้าบางรายการในคำสั่งซื้อหมายเลข <strong>${escapeHtml(orderNumber)}</strong> ของคุณไม่สามารถจัดส่งได้ ขออภัยในความไม่สะดวกอย่างยิ่งค่ะ`)}
       ${orderSummary}
       ${noteBox}
       ${p(`เพื่อรับเงินคืนจำนวน <strong>฿${refundAmount.toLocaleString()}</strong> กรุณาตอบกลับอีเมลนี้ด้วยช่องทางที่คุณลูกค้าสะดวกเพื่อรับเงินคืน`)}
@@ -736,8 +742,8 @@ export async function sendPartialCancellationEmail({
     const content = `
       ${h1(`Order Update`)}
       ${divider()}
-      ${p(`Dear ${firstName},`)}
-      ${p(`We are writing to let you know that one item in your order <strong>${orderNumber}</strong> unfortunately cannot be fulfilled. We sincerely apologise for the inconvenience.`)}
+      ${p(`Dear ${escapeHtml(firstName)},`)}
+      ${p(`We are writing to let you know that one item in your order <strong>${escapeHtml(orderNumber)}</strong> unfortunately cannot be fulfilled. We sincerely apologise for the inconvenience.`)}
       ${orderSummary}
       ${noteBox}
       ${p(`To receive your partial refund of <strong>฿${refundAmount.toLocaleString()}</strong>, please reply to this email with your bank account details:`)}
@@ -768,7 +774,7 @@ export async function sendFlowerLetterEmail({
   pdfUrl: string
 }) {
   const content = `
-    ${h1(`Your Flower Letter is here, ${name} 🌸`)}
+    ${h1(`Your Flower Letter is here, ${escapeHtml(name)} 🌸`)}
     ${divider()}
     ${p(`Your <strong>${month} ${year}</strong> botanical letter is ready — hand-designed with care, just for you.`)}
     ${p(`<a href="${pdfUrl}" style="color:#4a6741;font-weight:600;">Click here to open your letter</a> — or download it to keep forever.`)}
@@ -797,18 +803,18 @@ export async function sendAutoCancellationEmail({
 }) {
   const itemRows = items.map(item =>
     `<tr>
-      <td style="padding:6px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;">${item.title}${item.quantity > 1 ? ` ×${item.quantity}` : ''}</td>
+      <td style="padding:6px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;">${escapeHtml(item.title)}${item.quantity > 1 ? ` ×${item.quantity}` : ''}</td>
       <td style="padding:6px 0;font-family:'Helvetica Neue',Arial,sans-serif;font-size:13px;color:#4a3f32;text-align:right;">${formatOrderTotal({ total_amount: item.price * item.quantity, currency })}</td>
     </tr>`
   ).join('')
 
   const content = `
-    ${h1(`A little note about your order, ${customerName} 🌿`)}
+    ${h1(`A little note about your order, ${escapeHtml(customerName)} 🌿`)}
     ${divider()}
-    ${p(`We did not receive your payment for order <strong>${orderNumber}</strong> within 24 hours, so the order has been automatically cancelled and the books have been returned to our shelves for other readers.`)}
+    ${p(`We did not receive your payment for order <strong>${escapeHtml(orderNumber)}</strong> within 24 hours, so the order has been automatically cancelled and the books have been returned to our shelves for other readers.`)}
     ${p(`No payment was taken from you.`)}
     <p style="margin:0 0 6px;font-family:'Helvetica Neue',Arial,sans-serif;font-size:12px;letter-spacing:2px;color:#8a7d65;text-transform:uppercase;">Cancelled Order</p>
-    <p style="margin:0 0 14px;font-family:'Georgia',serif;font-size:20px;color:#4a6741;font-weight:400;">${orderNumber}</p>
+    <p style="margin:0 0 14px;font-family:'Georgia',serif;font-size:20px;color:#4a6741;font-weight:400;">${escapeHtml(orderNumber)}</p>
     <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:4px;">
       ${itemRows}
       <tr><td colspan="2" style="padding-top:10px;border-top:1px solid #d6cdb8;"></td></tr>

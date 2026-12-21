@@ -19,7 +19,8 @@ const PRIVATE_ROUTE = /^\/(admin|track|slip-upload|account|login|signup|forgot-p
 // known to be harmless (ad-campaign tags and storefront filters).
 const SAFE_PARAM = /^(utm_[a-z0-9_]+|fbclid|gclid|ttclid|author|category|q|lang|sort|page)$/
 
-export function isPrivateLocation(pathname: string, search: string): boolean {
+export function isPrivateLocation(pathname: string, search: string, hash = ''): boolean {
+  if (hash) return true
   if (PRIVATE_ROUTE.test(pathname)) return true
   return Array.from(new URLSearchParams(search).keys()).some(key => !SAFE_PARAM.test(key.toLowerCase()))
 }
@@ -32,7 +33,7 @@ function referrerIsPrivate(): boolean {
   try {
     const ref = new URL(document.referrer)
     if (ref.origin !== window.location.origin) return false
-    return isPrivateLocation(ref.pathname, ref.search)
+    return isPrivateLocation(ref.pathname, ref.search, ref.hash)
   } catch {
     return true
   }
@@ -40,7 +41,7 @@ function referrerIsPrivate(): boolean {
 
 const currentIsPrivate = () =>
   typeof window === 'undefined' ||
-  isPrivateLocation(window.location.pathname, window.location.search) ||
+  isPrivateLocation(window.location.pathname, window.location.search, window.location.hash) ||
   referrerIsPrivate()
 
 function ensurePixel(): Pixel | undefined {
@@ -73,15 +74,24 @@ export function trackMeta(event: string, data?: Record<string, unknown>, options
 
 // One Purchase per order per browser. Goes through trackMeta, so it is
 // silent on private URLs; the card success page strips its query first.
-export function trackPurchaseOnce(orderNumber: string, value: number, currency: string): void {
-  if (typeof window === 'undefined' || !pixelId) return
+const purchases = new Set<string>()
+export async function trackPurchaseOnce(orderNumber: string, value: number, currency: string): Promise<void> {
+  if (typeof window === 'undefined' || !pixelId || currentIsPrivate()) return
   const key = `obs-purchase-${orderNumber}`
+  if (purchases.has(key)) return
+  try { if (localStorage.getItem(key)) return } catch {}
+  purchases.add(key)
+  let eventID: string | undefined
   try {
-    if (localStorage.getItem(key)) return
-    if (currentIsPrivate()) return
-    localStorage.setItem(key, '1')
-  } catch { /* storage blocked in some in-app browsers: still send once */ }
-  trackMeta('Purchase', { value, currency }, { eventID: orderNumber })
+    if (window.crypto?.subtle) {
+      const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(orderNumber))
+      eventID = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('').slice(0, 24)
+    }
+  } catch { /* Send without an identifier when hashing is unavailable. */ }
+  // Recheck after hashing in case navigation changed the URL.
+  if (currentIsPrivate()) { purchases.delete(key); return }
+  try { localStorage.setItem(key, '1') } catch {}
+  trackMeta('Purchase', { value, currency }, eventID ? { eventID } : undefined)
 }
 
 export function trackInitiateCheckout(data: Record<string, unknown>): void {
@@ -93,7 +103,7 @@ function PixelNavigation() {
   const search = useSearchParams().toString()
   useEffect(() => {
     if (!pixelId) return
-    if (isPrivateLocation(pathname, search)) {
+    if (currentIsPrivate()) {
       // Pixel may already be loaded from a public page: stop all sending.
       window.fbq?.('consent', 'revoke')
       return

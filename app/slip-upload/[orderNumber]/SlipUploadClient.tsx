@@ -29,6 +29,7 @@ export default function SlipUploadClient({ orderNumber }: { orderNumber: string 
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState('')
   const [done, setDone] = useState(false)
+  const [closed, setClosed] = useState(false)
 
   // Look up the order (minimal fields) so the customer can confirm they
   // have the right reference before uploading.
@@ -43,9 +44,7 @@ export default function SlipUploadClient({ orderNumber }: { orderNumber: string 
         } else {
           const data = await res.json()
           setOrder(data)
-          if (data.payment_status === 'confirmed') {
-            setDone(true) // already confirmed, nothing to do
-          }
+          setClosed(data.order_status !== 'new' || !['pending', 'uploaded'].includes(data.payment_status))
         }
       } catch {
         if (!cancelled) setNotFound(true)
@@ -75,7 +74,7 @@ export default function SlipUploadClient({ orderNumber }: { orderNumber: string 
   }
 
   const handleUpload = async () => {
-    if (!file || order?.payment_method === 'stripe') return
+    if (!file || closed || uploading || order?.payment_method === 'stripe') return
     setUploading(true)
     setUploadError('')
     try {
@@ -85,6 +84,7 @@ export default function SlipUploadClient({ orderNumber }: { orderNumber: string 
       const res = await fetch('/api/upload-slip', { method: 'POST', body: fd })
       const data = await res.json()
       if (!res.ok) {
+        if (res.status === 409) setClosed(true)
         setUploadError(data.error || 'Upload failed. Please try again.')
       } else {
         setDone(true)
@@ -125,6 +125,8 @@ export default function SlipUploadClient({ orderNumber }: { orderNumber: string 
       </div>
     )
   }
+
+  if (closed) return <div className="pt-24 pb-16 px-6 min-h-screen"><div className="max-w-md mx-auto text-center"><p className="mb-4">{t('slipOrderClosed')}</p><Link href={`/track?order=${encodeURIComponent(orderNumber)}`} className="text-sage underline">{t('trackOrder')}</Link></div></div>
 
   if (order.payment_method === 'stripe') return <div className="pt-24 pb-16 px-6 min-h-screen"><div className="max-w-md mx-auto text-center"><p className="mb-4">{t('cardSlipRefused')}</p><Link href={`/track?order=${encodeURIComponent(orderNumber)}`} className="text-sage underline">{t('trackOrder')}</Link></div></div>
 

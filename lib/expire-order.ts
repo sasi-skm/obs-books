@@ -13,6 +13,8 @@
  * Returns true if the order was cancelled, false otherwise.
  */
 
+import { ORPHAN_SESSION_WINDOW_MS } from './restore-stock'
+
 const WINDOW_MS = 24 * 60 * 60 * 1000
 
 export interface ExpireCandidate {
@@ -25,6 +27,7 @@ export interface ExpireCandidate {
   currency?: string | null
   created_at: string
   payment_method?: string
+  stripe_session_id?: string | null
   payment_status: string
   order_status: string
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -37,19 +40,27 @@ export async function maybeExpireOrder(
   order: ExpireCandidate,
 ): Promise<boolean> {
   // Only expire orders still awaiting payment upload.
-  if (order.payment_method === 'stripe') return false
+  const isCard = order.payment_method === 'stripe'
+  if (isCard) {
+    // Lookup callers may omit this internal field. Never infer no session.
+    if (!Object.prototype.hasOwnProperty.call(order, 'stripe_session_id')) {
+      const { data, error } = await supabaseAdmin.from('orders').select('stripe_session_id').eq('id', order.id).single()
+      if (error || !data || data.stripe_session_id) return false
+    } else if (order.stripe_session_id) return false
+  }
   if (order.payment_status !== 'pending') return false
   if (order.order_status !== 'new') return false
 
   const createdMs = new Date(order.created_at).getTime()
   if (!Number.isFinite(createdMs)) return false
-  if (Date.now() - createdMs < WINDOW_MS) return false
+  if (isCard ? Date.now() - createdMs <= ORPHAN_SESSION_WINDOW_MS : Date.now() - createdMs < WINDOW_MS) return false
 
   // Past the window — expire it.
   try {
     const items = Array.isArray(order.items) ? order.items : []
     const { releaseCheckoutOrder } = await import('./restore-stock')
-    if (!await releaseCheckoutOrder(supabaseAdmin, order.id, 'No payment received within 24 hours')) return false
+    if (!await releaseCheckoutOrder(supabaseAdmin, order.id, isCard ? 'Stripe session creation could not be recovered before expiry' : 'No payment received within 24 hours')) return false
+    if (isCard) return true
 
     // Email the customer if they gave an address. Non-blocking.
     if (order.customer_email) {

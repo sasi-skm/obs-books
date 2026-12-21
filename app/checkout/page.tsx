@@ -228,7 +228,7 @@ export default function CheckoutPage() {
   // the browser to the Stripe-hosted page. We deliberately do not flip
   // setStripeLoading off on success — the page is unloading.
   const handleStripeCheckout = async () => {
-    if (!quoteReady || !serverQuote?.key) return
+    if (submitting || stripeLoading || !quoteReady || !serverQuote?.key) return
     setStripeError('')
     setStripeLoading(true)
     try {
@@ -270,7 +270,7 @@ export default function CheckoutPage() {
       if (!res.ok || !data.url) {
         // Show server's verbatim message if present — already
         // human-friendly for cart-state errors like "Only N copies left".
-        setStripeError(data.code === 'QUOTE_CHANGED' ? t('quoteChanged') : t('stripeError'))
+        setStripeError(data.code === 'QUOTE_CHANGED' ? t('quoteChanged') : data.code === 'CARD_LINE_LIMIT' ? t('cardLineLimit') : t('stripeError'))
         if (data.code === 'QUOTE_CHANGED') await fetchQuote()
         setStripeLoading(false)
         return
@@ -302,7 +302,7 @@ export default function CheckoutPage() {
   }
 
   const handlePlaceOrder = async () => {
-    if (!quoteReady || isCard) return
+    if (submitting || stripeLoading || !quoteReady || isCard) return
     setSubmitting(true)
     setPlaceOrderError('')
     try {
@@ -950,6 +950,7 @@ export default function CheckoutPage() {
                 {(['promptpay', 'transfer', 'stripe'] as const).map(method => (
                   <button
                     key={method}
+                    disabled={submitting || stripeLoading}
                     onClick={() => setPayMethod(method)}
                     className={`flex items-center gap-3 px-4 py-3 border transition-all ${
                       payMethod === method ? 'border-sage bg-sage-muted' : 'border-line bg-cream'
@@ -990,7 +991,7 @@ export default function CheckoutPage() {
                     unverified client-side total. */}
                 <button
                   onClick={handlePlaceOrder}
-                  disabled={submitting || !quoteReady}
+                  disabled={submitting || stripeLoading || !quoteReady}
                   className="w-full py-3 bg-sage text-offwhite font-heading text-sm hover:bg-sage-light transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {submitting ? '...' : t('reserveAndPay')}
@@ -1024,7 +1025,7 @@ export default function CheckoutPage() {
 
                   <button
                     onClick={handleStripeCheckout}
-                    disabled={stripeLoading || !stripeAmountReady}
+                    disabled={submitting || stripeLoading || !stripeAmountReady}
                     className="w-full py-3 bg-sage text-offwhite font-heading text-sm hover:bg-sage-light transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {stripeLoading

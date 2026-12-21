@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { createReservedOrder } from '@/lib/restore-stock'
 import { t } from '@/lib/translations'
 import { rateLimit } from '@/lib/rate-limit'
@@ -7,7 +6,7 @@ import {
   getAuthedUser,
   buildServerLines,
   resolveVoucherDiscount,
-  POINTS_COST,
+  pointsEligible,
   POINTS_DISCOUNT_THB,
   type IncomingItem,
 } from '@/lib/order-pricing'
@@ -31,70 +30,6 @@ import {
 // The customer picks a payment method here; card orders go through the
 // Stripe route instead and must never be created by this endpoint.
 const ALLOWED_PAYMENT_METHODS = new Set(['promptpay', 'transfer'])
-
-/**
- * Atomically spend POINTS_COST from the user's balance.
- *
- * PostgREST cannot express `balance = balance - 100`, and the only
- * RPCs that exist in production are decrement_book_copies/is_admin
- * (new SQL cannot ship with this change). So: optimistic
- * compare-and-swap - read the balance, write balance-100 guarded by
- * `eq(points_balance, <what we read>)`. If another request spent
- * points in between, zero rows match and we retry against the fresh
- * balance. The old read-then-write raced: two concurrent orders could
- * both read 100, both pass the check, and spend the same points twice.
- */
-async function redeemPointsAtomically(
-  supabaseAdmin: SupabaseClient,
-  userId: string,
-): Promise<boolean> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const { data: profile } = await supabaseAdmin
-      .from('profiles')
-      .select('points_balance')
-      .eq('id', userId)
-      .single()
-    if (!profile || profile.points_balance < POINTS_COST) return false
-
-    const { data: updated, error } = await supabaseAdmin
-      .from('profiles')
-      .update({ points_balance: profile.points_balance - POINTS_COST })
-      .eq('id', userId)
-      .eq('points_balance', profile.points_balance)
-      .select('id')
-    if (!error && updated && updated.length === 1) return true
-  }
-  return false
-}
-
-/**
- * Give the points back after a failed order write. Same CAS loop.
- * If this fails too (DB down hard), the customer has lost 100 points
- * with no order - log it loud enough that it can be fixed by hand.
- */
-async function refundPoints(
-  supabaseAdmin: SupabaseClient,
-  userId: string,
-): Promise<void> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const { data: profile } = await supabaseAdmin
-      .from('profiles')
-      .select('points_balance')
-      .eq('id', userId)
-      .single()
-    if (!profile) continue
-    const { data: updated, error } = await supabaseAdmin
-      .from('profiles')
-      .update({ points_balance: profile.points_balance + POINTS_COST })
-      .eq('id', userId)
-      .eq('points_balance', profile.points_balance)
-      .select('id')
-    if (!error && updated && updated.length === 1) return
-  }
-  console.error(
-    `[api/orders] CRITICAL: failed to refund ${POINTS_COST} points to user ${userId} after a failed order write. Restore manually.`,
-  )
-}
 
 export async function POST(req: NextRequest) {
   const rl = await rateLimit(req, { id: 'orders-create', limit: 8, windowMs: 60000 })
@@ -171,18 +106,10 @@ export async function POST(req: NextRequest) {
     const { discount: voucherDiscount, voucherId: validVoucherId } =
       await resolveVoucherDiscount(supabaseAdmin, voucher_id ?? null, voucherEmail, subtotal)
 
-    // Points are only spendable by the signed-in owner of the balance,
-    // and the discount is only granted if the deduction actually
-    // landed (atomic CAS). Deducting BEFORE the order is written means
-    // a discounted order can never exist without its points having
-    // been spent; if the order write fails below, the points are
-    // refunded.
-    let pointsDiscount = 0
-    let pointsDeducted = false
-    if (redeem_points && userId) {
-      pointsDeducted = await redeemPointsAtomically(supabaseAdmin, userId)
-      if (pointsDeducted) pointsDiscount = POINTS_DISCOUNT_THB
-    }
+    // Eligibility is advisory. The reservation RPC debits and records the
+    // points under a profile lock, or rolls back the entire order.
+    const pointsDeducted = Boolean(redeem_points && userId && await pointsEligible(supabaseAdmin, userId))
+    const pointsDiscount = pointsDeducted ? POINTS_DISCOUNT_THB : 0
 
     const totalAmount = Math.max(0, subtotal - voucherDiscount - pointsDiscount)
 
@@ -202,36 +129,8 @@ export async function POST(req: NextRequest) {
         customer_email: customer_email.trim().toLowerCase(), shipping_address,
         payment_method: paymentMethod, note: note || null, total_amount: totalAmount,
         destination_country: 'TH', currency: orderCurrency, user_id: userId,
+        redeem_points: pointsDeducted, voucher_id: validVoucherId,
       }, lines)
-
-      // Record voucher use - only for a voucher that just passed validation
-      if (validVoucherId && voucherEmail) {
-        try {
-          await supabaseAdmin.from('voucher_uses').insert({
-            voucher_id: validVoucherId,
-            email: voucherEmail,
-            order_id: order.id,
-          })
-        } catch (vErr) {
-          console.error('Voucher recording error:', vErr)
-        }
-      }
-
-      // The points were already deducted atomically above; this is the
-      // audit record linking the spend to the order.
-      if (pointsDeducted && userId) {
-        try {
-          await supabaseAdmin.from('points_transactions').insert({
-            user_id: userId,
-            points: -POINTS_COST,
-            type: 'redeemed',
-            reference_id: order.id,
-            book_title: null,
-          })
-        } catch (pointsErr) {
-          console.error('Points transaction record error (points already deducted):', pointsErr)
-        }
-      }
 
       if (totalMismatch) {
         console.error('[api/orders] total mismatch: customer was shown a different amount', {
@@ -293,9 +192,6 @@ export async function POST(req: NextRequest) {
       // the checkout page keeps them on the payment step with their
       // cart intact so they can retry or contact Sasi.
       console.error('Supabase order error:', err)
-      if (pointsDeducted && userId) {
-        await refundPoints(supabaseAdmin, userId)
-      }
       return NextResponse.json(
         { error: 'We could not save your order. Please try again - your cart is untouched.' },
         { status: 500 },

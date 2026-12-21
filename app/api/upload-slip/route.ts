@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
     //    public /slip-upload link emailed to customers).
     const baseQuery = supabaseAdmin
       .from('orders')
-      .select('id, order_number, customer_name, customer_phone, total_amount, payment_status, payment_method')
+      .select('id, order_number, customer_name, customer_phone, total_amount, payment_status, payment_method, order_status')
 
     const { data: order, error: fetchError } = await (orderId
       ? baseQuery.eq('id', orderId).single()
@@ -74,10 +74,8 @@ export async function POST(req: NextRequest) {
     if (fetchError || !order) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 })
     }
-    if (order.payment_method === 'stripe') return NextResponse.json({ error: t('cardSlipRefused', 'en') }, { status: 400 })
-
-    if (order.payment_status === 'confirmed') {
-      return NextResponse.json({ error: 'This order is already confirmed' }, { status: 409 })
+    if (!['promptpay', 'transfer'].includes(order.payment_method) || order.order_status !== 'new' || !['pending', 'uploaded'].includes(order.payment_status)) {
+      return NextResponse.json({ error: t('slipOrderClosed', 'en'), error_th: t('slipOrderClosed', 'th'), code: 'ORDER_CLOSED' }, { status: 409 })
     }
 
     // 2. Upload to payment-slips bucket.
@@ -105,14 +103,22 @@ export async function POST(req: NextRequest) {
       .getPublicUrl(fileName)
 
     // 3. Update the order row.
-    const { error: updateError } = await supabaseAdmin
+    const { data: updated, error: updateError } = await supabaseAdmin
       .from('orders')
       .update({ slip_url: publicUrl, payment_status: 'uploaded' })
       .eq('id', order.id)
+      .in('payment_method', ['promptpay', 'transfer'])
+      .eq('order_status', 'new')
+      .in('payment_status', ['pending', 'uploaded'])
+      .select('id')
 
     if (updateError) {
       console.error('[upload-slip] order update failed:', updateError)
       return NextResponse.json({ error: 'Failed to attach slip to order' }, { status: 500 })
+    }
+
+    if (!updated?.length) {
+      return NextResponse.json({ error: t('slipOrderClosed', 'en'), error_th: t('slipOrderClosed', 'th'), code: 'ORDER_CLOSED' }, { status: 409 })
     }
 
     // 4. Notify admin by email (non-blocking).

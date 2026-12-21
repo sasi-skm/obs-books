@@ -27,7 +27,12 @@ export default function SuccessClient({ payload }: { payload: SuccessPayload }) 
         const url = new URL(window.location.href)
         const sid = url.searchParams.get('session_id')
         if (sid) {
-          sessionStorage.setItem('obs-success-session', sid)
+          try { sessionStorage.setItem('obs-success-session', sid) } catch {}
+        }
+      } catch {}
+      try {
+        const url = new URL(window.location.href)
+        if (url.searchParams.has('session_id')) {
           window.history.replaceState(window.history.state, '', url.pathname)
         }
       } catch {}

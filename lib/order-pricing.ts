@@ -2,6 +2,7 @@ import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { DEFAULT_BOOK_WEIGHT, COUNTRY_ZONES, getShippingRate, thbToUsd, type CardQuote } from '@/lib/shipping'
+import { t } from '@/lib/translations'
 
 /**
  * Server-side order pricing, shared by /api/orders (writes the order)
@@ -99,14 +100,25 @@ export async function buildServerLines(
     }
 
     const qty = Math.max(1, Math.floor(Number(item.quantity) || 1))
-    const condition = item.condition || null
+    let condition = item.condition || null
+    const conditionCopies = book.condition_copies
+    if (conditionCopies && typeof conditionCopies === 'object' && Object.keys(conditionCopies).length > 0) {
+      if (!condition) {
+        const stocked = Object.entries(conditionCopies).filter(([, count]) => Number(count) > 0)
+        if (stocked.length === 1) condition = stocked[0][0]
+        else return { error: `${t('checkoutChooseCondition', 'en')} / ${t('checkoutChooseCondition', 'th')}`, status: 400 }
+      }
+      if (!Object.prototype.hasOwnProperty.call(conditionCopies, condition)) {
+        return { error: `${t('checkoutChooseCondition', 'en')} / ${t('checkoutChooseCondition', 'th')}`, status: 400 }
+      }
+    }
 
     // Per-condition pricing overrides the base price, same as the
     // storefront and the Stripe route.
     let price = Number(book.price) || 0
     if (condition && book.condition_prices && typeof book.condition_prices === 'object') {
       const cp = (book.condition_prices as Record<string, number>)[condition]
-      if (typeof cp === 'number' && cp > 0) price = cp
+      if (Object.prototype.hasOwnProperty.call(book.condition_prices, condition)) price = Number(cp)
     }
     if (price <= 0) return { error: `Invalid price for "${book.title}"`, status: 500 }
 

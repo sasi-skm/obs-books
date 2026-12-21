@@ -2,14 +2,17 @@ import { NextRequest, NextResponse } from 'next/server'
 import type Stripe from 'stripe'
 import { stripe } from '@/lib/stripe'
 import { supabaseAdmin } from '@/lib/supabase-server'
-import { createReservedOrder, releaseCheckoutOrder, expireCardCheckout } from '@/lib/restore-stock'
+import { createReservedOrder, releaseCheckoutOrder, expireCardCheckout, SESSION_TTL_SECONDS } from '@/lib/restore-stock'
 import { rateLimit } from '@/lib/rate-limit'
 import { buildServerLines, buildCardQuote, getAuthedUser, type IncomingItem } from '@/lib/order-pricing'
 import { CHECKOUT_NOTE_MARKER } from '@/lib/shipping'
 import { t } from '@/lib/translations'
 
 export const runtime = 'nodejs'
-const SESSION_TTL_SECONDS = 2 * 60 * 60
+const isDefiniteRejection = (err: unknown) => {
+  const status = (err as { statusCode?: number } | null)?.statusCode
+  return typeof status === 'number' && status >= 400 && status < 500
+}
 
 type Body = {
   customer_name?: string; customer_phone?: string; customer_email?: string
@@ -54,6 +57,9 @@ export async function POST(req: NextRequest) {
     const built = await buildServerLines(supabaseAdmin, body.items)
     if ('error' in built) return NextResponse.json({ error: built.error }, { status: built.status })
     const quote = await buildCardQuote(supabaseAdmin, built.lines, country, email, body.voucher_id || null, dhlAccount)
+    if (built.lines.length + (quote.shipping ? 1 : 0) > 100) {
+      return NextResponse.json({ error: t('cardLineLimit', 'en'), error_th: t('cardLineLimit', 'th'), code: 'CARD_LINE_LIMIT' }, { status: 400 })
+    }
     // Reject a stale quote before any DB or Stripe creation. The browser re-quotes.
     if (body.quote_key !== quote.key) return NextResponse.json({ error: t('quoteChanged', 'en'), code: 'QUOTE_CHANGED' }, { status: 409 })
     if (quote.total <= 0) return NextResponse.json({ error: t('cardPositiveTotal', 'en') }, { status: 400 })
@@ -92,7 +98,7 @@ export async function POST(req: NextRequest) {
     }, { idempotencyKey: `coupon-${order.id}` }) : null
     const origin = process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin
     attemptedSession = true
-    createdSession = await stripe.checkout.sessions.create({
+    const sessionParams: Stripe.Checkout.SessionCreateParams = {
       mode: 'payment', line_items: lineItems, discounts: coupon ? [{ coupon: coupon.id }] : undefined,
       customer_email: email,
       success_url: `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
@@ -100,7 +106,22 @@ export async function POST(req: NextRequest) {
       metadata: { order_id: order.id, order_number: orderNumber },
       payment_intent_data: { metadata: { order_id: order.id, order_number: orderNumber } },
       locale: 'auto', expires_at: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
-    }, { idempotencyKey: `checkout-${order.id}` })
+    }
+    const sessionOptions = { idempotencyKey: `checkout-${order.id}`, maxNetworkRetries: 0 }
+    try {
+      createdSession = await stripe.checkout.sessions.create(sessionParams, sessionOptions)
+    } catch (createError) {
+      if (isDefiniteRejection(createError)) { attemptedSession = false; throw createError }
+      // Replay the identical request once. A recovered session must be closed
+      // before inventory is released, including if persistence never happened.
+      try {
+        createdSession = await stripe.checkout.sessions.create(sessionParams, sessionOptions)
+      } catch (retryError) {
+        if (isDefiniteRejection(retryError)) attemptedSession = false
+        throw retryError
+      }
+      throw createError
+    }
     if (createdSession.amount_total !== quote.total || createdSession.currency?.toUpperCase() !== quote.currency || !createdSession.url) throw new Error('Stripe amount differs from quote')
     const { data: persisted, error } = await supabaseAdmin.from('orders').update({ stripe_session_id: createdSession.id }).eq('id', order.id).eq('order_status', 'new').select('id')
     if (error || persisted?.length !== 1) throw error || new Error('Could not save session')

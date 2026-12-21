@@ -223,7 +223,7 @@ export default function Nav({ availableCategories }: { availableCategories: stri
         <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setMobileOpen(false)}>
           <div className="absolute inset-0 bg-ink/30" />
           <div
-            className="absolute top-[74px] left-0 right-0 bg-cream border-b border-sand shadow-soft"
+            className="absolute top-[74px] left-0 right-0 bg-cream border-b border-sand shadow-soft max-h-[calc(100dvh-74px)] overflow-y-auto pb-[env(safe-area-inset-bottom)]"
             onClick={e => e.stopPropagation()}
           >
             {[

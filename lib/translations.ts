@@ -433,6 +433,9 @@ export const TX: Record<string, Record<Lang, string>> = {
   paymentDetails: { en: 'Payment details', th: 'รายละเอียดการชำระเงิน' },
   voucherAmountLabel: { en: 'Voucher discount', th: 'ส่วนลด' },
 
+  cardLineLimit: { en: 'Please reduce your cart to at most 100 lines including shipping.', th: 'กรุณาลดรายการในตะกร้าให้ไม่เกิน 100 รายการ รวมค่าจัดส่ง' },
+  checkoutChooseCondition: { en: 'Please choose a condition.', th: 'กรุณาเลือกสภาพหนังสือ' },
+  slipOrderClosed: { en: 'This order is closed and cannot accept payment slips.', th: 'คำสั่งซื้อนี้ปิดแล้ว ไม่สามารถอัปโหลดสลิปได้' },
   reserveBeforePayment: { en: 'Place your order to reserve your books. We will then show your payment details.', th: 'สั่งซื้อเพื่อจองหนังสือก่อน แล้วระบบจะแสดงรายละเอียดสำหรับชำระเงิน' },
   reserveAndPay: { en: 'Reserve books and see payment details', th: 'จองหนังสือและดูรายละเอียดการชำระเงิน' },
   savedOrderAwaitingPayment: { en: 'Your books are reserved. Please transfer the total below and upload your payment slip. We will confirm payment by email.', th: 'จองหนังสือให้แล้ว กรุณาโอนเงินตามยอดด้านล่างและอัปโหลดสลิป เราจะยืนยันการชำระเงินทางอีเมล' },

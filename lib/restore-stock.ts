@@ -31,6 +31,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ServerLine } from '@/lib/order-pricing'
 
+export const SESSION_TTL_SECONDS = 2 * 60 * 60
+export const ORPHAN_SESSION_WINDOW_MS = (SESSION_TTL_SECONDS + 60 * 60) * 1000
+
 /** Expire at the provider before committing an inventory release. */
 export async function expireCardCheckout(db: SupabaseClient, sessionId: string) {
   const { stripe } = await import('@/lib/stripe')

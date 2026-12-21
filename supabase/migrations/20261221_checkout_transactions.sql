@@ -51,6 +51,20 @@ BEGIN
     VALUES (v_order.id, v_book.id, v_item->>'title', v_item->>'author',
       (v_item->>'price')::integer, v_item->>'image_url', v_condition, v_qty);
   END LOOP;
+  -- Manual benefits are acquired together with the inventory reservation.
+  IF v_order.payment_method IN ('promptpay', 'transfer') THEN
+    IF coalesce((p_order->>'redeem_points')::boolean, false) THEN
+      UPDATE public.profiles SET points_balance = points_balance - 100
+        WHERE id = v_order.user_id AND points_balance >= 100;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Points balance changed'; END IF;
+      INSERT INTO public.points_transactions(user_id, points, type, reference_id, book_title)
+        VALUES (v_order.user_id, -100, 'redeemed', v_order.id::text, NULL);
+    END IF;
+    IF nullif(p_order->>'voucher_id', '') IS NOT NULL THEN
+      INSERT INTO public.voucher_uses(voucher_id, email, order_id)
+        VALUES ((p_order->>'voucher_id')::uuid, v_order.customer_email, v_order.id);
+    END IF;
+  END IF;
   RETURN to_jsonb(v_order);
 END;
 $$;
@@ -64,6 +78,7 @@ DECLARE
   v_item record;
   v_book public.books%ROWTYPE;
   v_conditions jsonb;
+  v_refund record;
 BEGIN
   -- This row lock and stock updates are one transaction. Webhook, cancel page,
   -- retry, lazy expiry and cron cannot each restore the same order.
@@ -81,6 +96,23 @@ BEGIN
     UPDATE public.books SET copies = coalesce(copies, 0) + v_item.qty, status = 'available',
       condition_copies = v_conditions, updated_at = now() WHERE id = v_book.id;
   END LOOP;
+  -- Only the successful, row-locked unpaid release returns benefits.
+  -- The order state transition below makes repeated calls a no-op.
+  IF v_order.payment_method IN ('promptpay', 'transfer') THEN
+    FOR v_refund IN SELECT user_id, -sum(points)::integer AS points
+      FROM public.points_transactions
+      WHERE reference_id = p_order_id::text AND type = 'redeemed' AND points < 0
+      GROUP BY user_id
+    LOOP
+      UPDATE public.profiles SET points_balance = coalesce(points_balance, 0) + v_refund.points
+        WHERE id = v_refund.user_id;
+      IF NOT FOUND THEN RAISE EXCEPTION 'Points owner missing'; END IF;
+      -- Remove the unpaid redemption: no points were consumed by this order.
+      DELETE FROM public.points_transactions WHERE reference_id = p_order_id::text
+        AND user_id = v_refund.user_id AND type = 'redeemed' AND points < 0;
+    END LOOP;
+    DELETE FROM public.voucher_uses WHERE order_id = p_order_id;
+  END IF;
   IF p_remove THEN DELETE FROM public.orders WHERE id = p_order_id;
   ELSE
     UPDATE public.orders SET order_status = 'cancelled', updated_at = now(),

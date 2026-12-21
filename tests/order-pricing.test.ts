@@ -30,9 +30,9 @@ describe('buildServerLines', () => {
     const db = fakeSupabase({ books: [BOOK] })
     const res = await buildServerLines(db, [
       // a hostile client claiming a 1 baht price sends only ids anyway
-      { book_id: 'b1', condition: null, quantity: 2 },
+      { book_id: 'b1', condition: 'good', quantity: 2 },
     ])
-    expect('lines' in res && res.lines[0].price).toBe(650)
+    expect('lines' in res && res.lines[0].price).toBe(550)
     expect('lines' in res && res.lines[0].weight_grams).toBe(420)
   })
 
@@ -64,10 +64,16 @@ describe('buildServerLines', () => {
     expect('error' in res && res.status).toBe(409)
   })
 
+  it('requires a condition when several conditions are in stock', async () => {
+    const db = fakeSupabase({ books: [BOOK] })
+    const res = await buildServerLines(db, [{ book_id: 'b1', condition: null, quantity: 1 }])
+    expect('error' in res && res.status).toBe(400)
+  })
+
   it('floors and clamps hostile quantities', async () => {
     const db = fakeSupabase({ books: [BOOK] })
     const res = await buildServerLines(db, [
-      { book_id: 'b1', condition: null, quantity: -5 },
+      { book_id: 'b1', condition: 'good', quantity: -5 },
     ])
     expect('lines' in res && res.lines[0].quantity).toBe(1)
   })

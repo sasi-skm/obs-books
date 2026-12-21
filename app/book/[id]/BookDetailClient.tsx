@@ -361,7 +361,7 @@ export default function BookDetailClient({ book, relatedBooks = [] }: { book: Bo
                         src={galleryImages[activeImage] || galleryImages[0]}
                         alt={book.title}
                         fill
-                        className="object-cover"
+                        className="object-contain bg-cream md:object-cover md:bg-transparent"
                         sizes="(max-width: 768px) 100vw, 45vw"
                         priority={activeImage === 0}
                       />

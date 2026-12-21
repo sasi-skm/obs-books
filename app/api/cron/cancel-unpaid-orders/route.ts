@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { ORPHAN_SESSION_WINDOW_MS } from '@/lib/restore-stock'
 
 /**
  * Auto-cancel unpaid orders after 24 hours.
@@ -34,7 +35,7 @@ type OrderRow = any
 
 export async function GET(req: NextRequest) {
   const auth = req.headers.get('authorization')
-  if (auth !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!process.env.CRON_SECRET || auth !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
@@ -46,6 +47,7 @@ export async function GET(req: NextRequest) {
   const { releaseCheckoutOrder, expireCardCheckout } = await import('@/lib/restore-stock')
 
   const cutoff = new Date(Date.now() - WINDOW_HOURS * 60 * 60 * 1000).toISOString()
+  const orphanCutoff = new Date(Date.now() - ORPHAN_SESSION_WINDOW_MS).toISOString()
 
   try {
     // 1. Find candidates
@@ -54,7 +56,7 @@ export async function GET(req: NextRequest) {
       .select('id, order_number, customer_name, customer_email, customer_phone, total_amount, currency, payment_method, stripe_session_id, created_at, items:order_items(id, book_id, title, price, condition, quantity)')
       .eq('payment_status', 'pending')
       .eq('order_status', 'new')
-      .lt('created_at', cutoff)
+      .or(`and(payment_method.eq.stripe,stripe_session_id.is.null,created_at.lt.${orphanCutoff}),created_at.lt.${cutoff}`)
       .limit(100) // safety cap per run
 
     if (fetchError) {
@@ -75,8 +77,11 @@ export async function GET(req: NextRequest) {
       try {
         const items = order.items || []
         if (order.payment_method === 'stripe') {
-          if (!order.stripe_session_id) throw new Error('Missing Stripe session: manual reconciliation required')
-          await expireCardCheckout(supabaseAdmin, order.stripe_session_id)
+          if (!order.stripe_session_id) {
+            const age = Date.now() - new Date(order.created_at).getTime()
+            if (!(age > ORPHAN_SESSION_WINDOW_MS)) continue
+            if (!await releaseCheckoutOrder(supabaseAdmin, order.id, 'Stripe session creation could not be recovered before expiry')) continue
+          } else await expireCardCheckout(supabaseAdmin, order.stripe_session_id)
           processed++
           continue
         }
