@@ -8,7 +8,8 @@ import { useCart } from '@/components/cart/CartContext'
 import { useLang } from '@/components/layout/LanguageContext'
 import { useAuth } from '@/lib/AuthContext'
 // promptpay-qr replaced with static QR image
-import { getShippingRate, thbToUsd, SUPPORTED_COUNTRIES, DEFAULT_BOOK_WEIGHT, formatOrderTotal, trackPurchaseOnce, type CardQuote } from '@/lib/shipping'
+import { getShippingRate, thbToUsd, SUPPORTED_COUNTRIES, DEFAULT_BOOK_WEIGHT, formatOrderTotal, type CardQuote } from '@/lib/shipping'
+import { trackPurchaseOnce, trackInitiateCheckout } from '@/components/layout/MetaPixel'
 import {
   getSavedAddress,
   saveAddress,
@@ -216,7 +217,7 @@ export default function CheckoutPage() {
   const handleSubmitDetails = (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.firstName || !form.phone || !form.addressLine1 || !form.city || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return
-    try { window.fbq?.('track', 'InitiateCheckout', { value: isInternational ? thbToUsd(effectiveTotal) + (shippingUsd || 0) : effectiveTotal, currency: isInternational ? 'USD' : 'THB', num_items: items.reduce((sum, item) => sum + item.quantity, 0) }) } catch {}
+    try { trackInitiateCheckout({ value: isInternational ? thbToUsd(effectiveTotal) + (shippingUsd || 0) : effectiveTotal, currency: isInternational ? 'USD' : 'THB', num_items: items.reduce((sum, item) => sum + item.quantity, 0) }) } catch {}
     setStep('payment')
   }
 

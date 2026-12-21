@@ -2,7 +2,6 @@
 
 import { useLang } from '@/components/layout/LanguageContext'
 import { useState } from 'react'
-import { useLang } from '@/components/layout/LanguageContext'
 import Link from 'next/link'
 import { SUPPORTED_COUNTRIES, getShippingRate, DEFAULT_BOOK_WEIGHT } from '@/lib/shipping'
 

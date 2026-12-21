@@ -71,6 +71,23 @@ export function trackMeta(event: string, data?: Record<string, unknown>, options
   if (pixel) pixel('track', event, data, options)
 }
 
+// One Purchase per order per browser. Goes through trackMeta, so it is
+// silent on private URLs; the card success page strips its query first.
+export function trackPurchaseOnce(orderNumber: string, value: number, currency: string): void {
+  if (typeof window === 'undefined' || !pixelId) return
+  const key = `obs-purchase-${orderNumber}`
+  try {
+    if (localStorage.getItem(key)) return
+    if (currentIsPrivate()) return
+    localStorage.setItem(key, '1')
+  } catch { /* storage blocked in some in-app browsers: still send once */ }
+  trackMeta('Purchase', { value, currency }, { eventID: orderNumber })
+}
+
+export function trackInitiateCheckout(data: Record<string, unknown>): void {
+  trackMeta('InitiateCheckout', data)
+}
+
 function PixelNavigation() {
   const pathname = usePathname()
   const search = useSearchParams().toString()

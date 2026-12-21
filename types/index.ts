@@ -121,8 +121,3 @@ export interface CartItem {
 
 export type Lang = 'en' | 'th'
 
-declare global {
-  interface Window {
-    fbq?: (command: string, event: string, data?: Record<string, unknown>, options?: { eventID: string }) => void
-  }
-}

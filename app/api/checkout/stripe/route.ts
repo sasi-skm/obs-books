@@ -59,7 +59,11 @@ export async function POST(req: NextRequest) {
     if (quote.total <= 0) return NextResponse.json({ error: t('cardPositiveTotal', 'en') }, { status: 400 })
     const authed = await getAuthedUser()
     const orderNumber = 'OBS-' + crypto.randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()
-    const note = (body.note || '').replaceAll(CHECKOUT_NOTE_MARKER, '')
+    // Remove the marker until none is left: a single pass can be bypassed by
+    // nesting it ("\n[checkout-\n[checkout-pricing] pricing] ").
+    let customerNote = String(body.note || '')
+    for (let prev = ''; prev !== customerNote; ) { prev = customerNote; customerNote = customerNote.split(CHECKOUT_NOTE_MARKER.trim()).join('') }
+    const note = customerNote
       + (dhlAccount ? `\nDHL account: ${dhlAccount}. Bill shipping to receiver.` : '')
       + CHECKOUT_NOTE_MARKER + JSON.stringify({ ...quote, dhl_account: dhlAccount || undefined })
     const order = await createReservedOrder(supabaseAdmin, {

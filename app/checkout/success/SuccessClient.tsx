@@ -5,7 +5,8 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useCart } from '@/components/cart/CartContext'
 import { useLang } from '@/components/layout/LanguageContext'
-import { formatOrderTotal, trackPurchaseOnce } from '@/lib/shipping'
+import { formatOrderTotal } from '@/lib/shipping'
+import { trackPurchaseOnce } from '@/components/layout/MetaPixel'
 import type { SuccessPayload } from './page'
 
 export default function SuccessClient({ payload }: { payload: SuccessPayload }) {
@@ -19,6 +20,17 @@ export default function SuccessClient({ payload }: { payload: SuccessPayload }) 
   // and we don't want to wipe it on a stale URL revisit.
   useEffect(() => {
     if (payload.kind === 'paid') {
+      // The session id in the URL shows this page (name, email, items) to
+      // anyone who has the link. Take it out of the address bar before any
+      // tracking runs; keep it for this tab so a refresh still works.
+      try {
+        const url = new URL(window.location.href)
+        const sid = url.searchParams.get('session_id')
+        if (sid) {
+          sessionStorage.setItem('obs-success-session', sid)
+          window.history.replaceState(window.history.state, '', url.pathname)
+        }
+      } catch {}
       trackPurchaseOnce(payload.orderNumber, payload.totalCents / 100, payload.currency)
       try { localStorage.removeItem('obs-card-session') } catch {}
       clearCart()
@@ -34,6 +46,17 @@ export default function SuccessClient({ payload }: { payload: SuccessPayload }) 
       // older browser / insecure context — silently no-op
     }
   }
+
+  // Refresh after the session id was removed from the URL: put it back once.
+  useEffect(() => {
+    if (payload.kind !== 'not_found') return
+    try {
+      const sid = sessionStorage.getItem('obs-success-session')
+      if (sid && !new URL(window.location.href).searchParams.get('session_id')) {
+        window.location.replace(`/checkout/success?session_id=${encodeURIComponent(sid)}`)
+      }
+    } catch {}
+  }, [payload.kind])
 
   // Not found state — invalid or expired session_id.
   if (payload.kind === 'not_found') {

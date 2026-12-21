@@ -124,15 +124,6 @@ export function readCheckoutPricing(note?: string | null): (Partial<CardQuote> &
   } catch { return null }
 }
 
-export function trackPurchaseOnce(orderNumber: string, value: number, currency: string): void {
-  if (typeof window === 'undefined' || !window.fbq) return
-  const key = `obs-purchase-${orderNumber}`
-  try {
-    if (localStorage.getItem(key)) return
-    localStorage.setItem(key, '1')
-    window.fbq?.('track', 'Purchase', { value, currency }, { eventID: orderNumber })
-  } catch { /* Storage or tracking can be blocked in an in-app browser. */ }
-}
 
 export const SUPPORTED_COUNTRIES = [
   { code: 'TH', name: 'Thailand', nameLocal: 'ไทย (ส่งฟรี)' },
