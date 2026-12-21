@@ -5,7 +5,11 @@ import { usePathname, useSearchParams } from 'next/navigation'
 
 type Pixel = ((...args: unknown[]) => void) & { callMethod?: (...args: unknown[]) => void; queue: unknown[][]; push?: Pixel; loaded?: boolean; version?: string; disablePushState?: boolean }
 declare global { interface Window { fbq?: Pixel; _fbq?: Pixel } }
-const pixelId = process.env.NEXT_PUBLIC_META_PIXEL_ID
+// The pixel ID is public (it appears in every page's source). It is shared with
+// The Flower Letter. Built in so no Vercel setting is needed, and only used on the
+// live domain so previews and local runs never send events.
+const pixelId = process.env.NEXT_PUBLIC_META_PIXEL_ID ||
+  (typeof window !== 'undefined' && /(^|\.)obsbooks\.com$/.test(window.location.hostname) ? '1010963814715136' : undefined)
 
 // Meta attaches the full page URL to every event. Never send anything while
 // the URL could identify an order or a person:
