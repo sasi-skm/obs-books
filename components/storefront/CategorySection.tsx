@@ -4,19 +4,19 @@ import Link from 'next/link';
 import { useLang } from '@/components/layout/LanguageContext';
 
 // One-line descriptions for each category tile.
-// Edit the th (Thai) values to refine — these are first-pass.
+// Edit the th (Thai) values to refine - these are first-pass.
 const TILE_DESCS: Record<string, { en: string; th: string }> = {
   'wildflowers':            { en: 'Field guides, herbals, and the kind of plates you want to copy by hand.',    th: 'คู่มือพรรณไม้ สมุนไพร และแผ่นภาพที่อยากวาดตาม' },
   'garden-roses':           { en: 'Gardening books worth keeping. Roses, cottage gardens, and old varieties.',  th: 'หนังสือจัดสวนที่คู่ควรเก็บ กุหลาบ สวนชนบท และสายพันธุ์เก่า' },
   'trees-plants':           { en: 'Illustrated guides to trees, medicinal herbs, and the plants around us.',    th: 'คู่มือภาพต้นไม้ สมุนไพร และพืชรอบตัวเรา' },
-  'butterflies':            { en: 'Entomology done beautifully — butterflies, moths, and the smaller things.',  th: 'กีฏวิทยาที่สวยงาม ผีเสื้อ มอธ และสัตว์เล็กๆ' },
+  'butterflies':            { en: 'Entomology done beautifully - butterflies, moths, and the smaller things.',  th: 'กีฏวิทยาที่สวยงาม ผีเสื้อ มอธ และสัตว์เล็กๆ' },
   'wildlife-birds-animals': { en: 'Birds in the garden and the field. Animals observed with patience.',          th: 'นกในสวนและในทุ่ง สัตว์ที่สังเกตด้วยความอดทน' },
   'cookbooks':              { en: 'Cookbooks with beautiful illustrations. Slow food, foraged, and tea.',        th: 'ตำราอาหารภาพสวย อาหารช้าๆ หาจากป่า และชา' },
   'country-life':           { en: 'Nature diaries, field notes, and books about living slowly outdoors.',       th: 'บันทึกธรรมชาติ บันทึกภาคสนาม และหนังสือเกี่ยวกับชีวิตกลางแจ้ง' },
   'fairytale':              { en: 'Old illustrations, gilt-edged collections, stories worth re-reading.',        th: 'ภาพประกอบเก่า หนังสือขอบทอง และเรื่องราวที่ควรอ่านซ้ำ' },
   'art-illustration':       { en: 'Books about making. Sketchbooks, illustration history, working artists.',    th: 'หนังสือเกี่ยวกับการสร้างสรรค์ สมุดสเก็ตช์ และศิลปิน' },
   'rare-items':             { en: 'One copy only. Books that will not come around again.',                       th: 'มีเพียงเล่มเดียว หนังสือที่จะไม่มาอีกครั้ง' },
-  'sale':                   { en: 'Reduced prices — still carefully chosen, just priced to move.',              th: 'ราคาลดแล้ว ยังคัดสรรอย่างดี แค่ตั้งราคาให้เดินออกไป' },
+  'sale':                   { en: 'Reduced prices - still carefully chosen, just priced to move.',              th: 'ราคาลดแล้ว ยังคัดสรรอย่างดี แค่ตั้งราคาให้เดินออกไป' },
 };
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -30,14 +30,14 @@ interface Category {
 }
 
 interface CategorySectionProps {
-  categoryCounts: Category[];
+  categoryCounts: (Category & { count: number })[];
 }
 
 export default function CategorySection({ categoryCounts }: CategorySectionProps) {
   const { t, lang } = useLang();
 
-  // Hide embroidery-fabric (admin / Vintage Linens — not for public browse)
-  const visible = categoryCounts.filter(cat => cat.id !== 'embroidery-fabric');
+  // Hide embroidery-fabric (admin / Vintage Linens - not for public browse)
+  const visible = categoryCounts.filter(cat => cat.id !== 'embroidery-fabric' && cat.count > 0);
 
   return (
     <section id="categories" className="bg-cream py-12 px-8 lg:px-12">
@@ -53,7 +53,7 @@ export default function CategorySection({ categoryCounts }: CategorySectionProps
             color: 'rgba(44,36,24,0.5)',
             marginBottom: '18px',
           }}>
-            — {t('shelvesEyebrow')} —
+            - {t('shelvesEyebrow')} -
           </div>
 
           <h2 style={{
@@ -125,7 +125,7 @@ export default function CategorySection({ categoryCounts }: CategorySectionProps
           })}
         </nav>
 
-        {/* Category tiles — 2 col mobile, 3 col desktop */}
+        {/* Category tiles - 2 col mobile, 3 col desktop */}
         <div className="hidden sm:grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
           {visible.map((cat, index) => {
             const name = lang === 'th' ? cat.th : cat.en;
@@ -204,7 +204,7 @@ export default function CategorySection({ categoryCounts }: CategorySectionProps
                       textTransform: 'uppercase',
                       color: 'rgba(44,36,24,0.35)',
                     }}>
-                      — {cat.count} titles —
+                      - {cat.count} titles -
                     </div>
                   )}
                 </div>

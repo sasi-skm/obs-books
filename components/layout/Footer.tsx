@@ -29,13 +29,13 @@ const linkStyle: React.CSSProperties = {
   lineHeight: 2,
 };
 
-export default function Footer() {
+export default function Footer({ availableCategories }: { availableCategories: string[] }) {
   const { t, lang } = useLang();
 
   const pathname = usePathname();
   if (pathname?.startsWith('/admin')) return null;
 
-  const visibleCategories = CATEGORIES.filter((c) => c.id !== 'embroidery-fabric');
+  const visibleCategories = CATEGORIES.filter((c) => c.id !== 'embroidery-fabric' && availableCategories.includes(c.id));
   const year = new Date().getFullYear();
 
   return (

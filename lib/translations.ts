@@ -20,6 +20,13 @@ export function getCategoryName(cat: Category, lang: Lang): string {
 }
 
 export const TX: Record<string, Record<Lang, string>> = {
+  privacyMetaBody: { en: "We use the Meta Pixel to measure our ads. It sends Meta the pages and books you view, items you add to your cart, product IDs, prices, currency, your IP address, and browser and device information. Meta may use cookies to match visits with its accounts. You can limit this in Meta Ad Preferences, block third-party cookies, or use a browser tracking blocker.", th: "เราใช้ Meta Pixel เพื่อวัดผลโฆษณา โดยส่งข้อมูลหน้าหรือหนังสือที่คุณดู สินค้าที่เพิ่มลงตะกร้า รหัสสินค้า ราคา สกุลเงิน IP และข้อมูลเบราว์เซอร์กับอุปกรณ์ไปยัง Meta ซึ่งอาจใช้คุกกี้เพื่อเชื่อมโยงการเข้าชมกับบัญชีของคุณ คุณจำกัดการติดตามได้ที่การตั้งค่าโฆษณาของ Meta บล็อกคุกกี้จากเว็บไซต์อื่น หรือใช้ตัวบล็อกการติดตามในเบราว์เซอร์" },
+  privacyMetaTitle: { en: "Advertising measurement", th: "การวัดผลโฆษณา" },
+  googleEmbeddedNotice: { en: "Google sign-in does not work inside Instagram. Continue as guest, or use email.", th: "เข้าสู่ระบบด้วย Google ใน Instagram ไม่ได้ เลือกซื้อโดยไม่สมัครสมาชิก หรือใช้อีเมลเข้าสู่ระบบ" },
+  photoUnresized: { en: "This photo was saved without resizing", th: "รูปนี้ถูกบันทึกโดยไม่ได้ปรับขนาด" },
+  dispatchTH: { en: "Thai orders: posted within 2-3 days.", th: "คำสั่งซื้อในไทย: จัดส่งภายใน 2-3 วัน" },
+  dispatchUsually: { en: "Thai orders are usually posted within 2-3 days.", th: "คำสั่งซื้อในไทยมักจัดส่งภายใน 2-3 วัน" },
+  inCartView: { en: "In cart - view", th: "อยู่ในตะกร้า - ดูตะกร้า" },
   // Nav
   nFeatured: { en: 'Featured', th: 'แนะนำ' },
   nCategories: { en: 'Categories', th: 'หมวดหมู่' },
@@ -42,18 +49,18 @@ export const TX: Record<string, Record<Lang, string>> = {
   featEyebrow:        { en: 'On the table this week',                                                                   th: 'หนังสือบนโต๊ะสัปดาห์นี้' },
   featHeadlineMain:   { en: 'What is open in the shop,',                                                                th: 'หนังสือที่เปิดอยู่ในร้าน' },
   featHeadlineAccent: { en: 'right now.',                                                                               th: 'ตอนนี้' },
-  featBody:           { en: 'A small selection of what we are currently reading at the counter. Most are imported — when a copy sells, the next one takes a week or two to arrive.', th: 'คัดสรรจากหนังสือที่เราอ่านอยู่หน้าร้านตอนนี้ ส่วนใหญ่เป็นหนังสือนำเข้า — เมื่อขายได้จะใช้เวลาหนึ่งถึงสองสัปดาห์กว่าจะมีเล่มใหม่มา' },
+  featBody:           { en: 'A small selection of what we are currently reading at the counter. Most are imported - when a copy sells, the next one takes a week or two to arrive.', th: 'คัดสรรจากหนังสือที่เราอ่านอยู่หน้าร้านตอนนี้ ส่วนใหญ่เป็นหนังสือนำเข้า - เมื่อขายได้จะใช้เวลาหนึ่งถึงสองสัปดาห์กว่าจะมีเล่มใหม่มา' },
   featAttribution:    { en: 'Sasi, behind the counter',                                                                 th: 'ศศิ ผู้อยู่หลังเคาน์เตอร์' },
 
   // Categories
   catTitle: { en: 'Browse by Category', th: 'เลือกซื้อตามหมวดหมู่' },
   shelvesEyebrow:  { en: 'Browse by shelf', th: 'เลือกดูตามหมวดหมู่' },
   shelvesHeading:  { en: 'The shelves.', th: 'ชั้นหนังสือ' },
-  shelvesSubtitle: { en: 'We do not stock everything. We stock the kinds of books that started this shop — the ones with careful illustrations, slow reading, and pages worth re-reading.', th: 'เราไม่ได้สต็อกทุกอย่าง แต่สต็อกหนังสือที่เป็นจุดเริ่มต้นของร้าน — หนังสือที่มีภาพประกอบอย่างพิถีพิถัน อ่านช้าๆ และมีหน้าที่คู่ควรแก่การอ่านซ้ำ' },
+  shelvesSubtitle: { en: 'We do not stock everything. We stock the kinds of books that started this shop - the ones with careful illustrations, slow reading, and pages worth re-reading.', th: 'เราไม่ได้สต็อกทุกอย่าง แต่สต็อกหนังสือที่เป็นจุดเริ่มต้นของร้าน - หนังสือที่มีภาพประกอบอย่างพิถีพิถัน อ่านช้าๆ และมีหน้าที่คู่ควรแก่การอ่านซ้ำ' },
 
   // Shop
   shopTitle: { en: 'Shop Our Collection', th: 'เลือกซื้อหนังสือ' },
-  shopSub: { en: 'All books are used, in good to very good condition. Shipped every Monday.', th: 'หนังสือมือสองทุกเล่ม สภาพดีถึงดีมาก จัดส่งทุกวันจันทร์' },
+  shopSub: { en: 'All books are used, in good to very good condition. Posted within 2-3 days.', th: 'หนังสือมือสองทุกเล่ม สภาพดีถึงดีมาก จัดส่งภายใน 2-3 วัน' },
 
   // About
   editorNoteEyebrow:     { en: 'A short note from the counter', th: 'บันทึกสั้นๆ จากหน้าร้าน' },
@@ -63,7 +70,7 @@ export const TX: Record<string, Record<Lang, string>> = {
   aboutPageEyebrow:    { en: 'Our Story', th: 'เรื่องราวของเรา' },
   aboutHeadlineMain:   { en: 'The shop began with one book,', th: 'ร้านเริ่มต้นจากหนังสือหนึ่งเล่ม' },
   aboutHeadlineAccent: { en: 'found at midnight.', th: 'ที่พบในยามดึก' },
-  aboutPageSubtitle:   { en: 'Not a business plan — an obsession. The name says it. OBS stands for Obsessed with Books.', th: 'ไม่ใช่แผนธุรกิจ — แต่เป็นความหลงใหล ชื่อบอกทุกอย่าง OBS ย่อมาจาก Obsessed with Books' },
+  aboutPageSubtitle:   { en: 'Not a business plan - an obsession. The name says it. OBS stands for Obsessed with Books.', th: 'ไม่ใช่แผนธุรกิจ - แต่เป็นความหลงใหล ชื่อบอกทุกอย่าง OBS ย่อมาจาก Obsessed with Books' },
   aboutSection1Heading: { en: 'How it started.', th: 'จุดเริ่มต้น' },
   aboutSection2Heading: { en: 'The second book.', th: 'หนังสือเล่มที่สอง' },
   aboutPullQuote:       { en: 'That is how OBS Books started. Not with a business plan. With an obsession.', th: 'นั่นคือจุดเริ่มต้นของ OBS Books ไม่ใช่จากแผนธุรกิจ แต่จากความหลงใหล' },
@@ -78,7 +85,7 @@ export const TX: Record<string, Record<Lang, string>> = {
   aboutProjectsHeading:  { en: 'Two projects,', th: 'สองโครงการ' },
   aboutProjectsAccent:   { en: 'one counter.', th: 'หนึ่งเคาน์เตอร์' },
   aboutSasiEyebrow:     { en: 'Behind the counter', th: 'หลังเคาน์เตอร์' },
-  aboutSasiHeading:     { en: 'Hello — I\'m Sasi.', th: 'สวัสดี — ฉันชื่อศศิ' },
+  aboutSasiHeading:     { en: 'Hello - I\'m Sasi.', th: 'สวัสดี - ฉันชื่อศศิ' },
   aboutSasiCTA:         { en: 'Write to Sasi', th: 'เขียนหาศศิ' },
   aboutP1: { en: 'OBS Books was born in 2023 from a simple obsession: the breathtaking beauty of vintage illustrated books about flowers, nature, and the natural world.', th: 'OBS Books เกิดขึ้นในปี 2023 จากความหลงใหลในความงามของหนังสือภาพประกอบวินเทจเกี่ยวกับดอกไม้และธรรมชาติ' },
   aboutP2: { en: 'We curate used English-language books - from Victorian botanical guides to whimsical illustrated cookbooks and fairy tale collections.', th: 'เราคัดสรรหนังสือมือสองภาษาอังกฤษ - ตั้งแต่คู่มือพฤกษศาสตร์ไปจนถึงตำราอาหารและนิทานแฟนตาซี' },
@@ -123,7 +130,7 @@ export const TX: Record<string, Record<Lang, string>> = {
   continueBrowse: { en: 'Continue Browsing', th: 'เลือกซื้อต่อ' },
   backHome: { en: 'Back to Home', th: 'กลับหน้าหลัก' },
   comingSoon: { en: 'Coming soon!', th: 'เร็วๆ นี้!' },
-  shippedMonday: { en: 'Shipped every Monday', th: 'จัดส่งทุกวันจันทร์' },
+  shippedMonday: { en: 'Posted within 2-3 days', th: 'จัดส่งภายใน 2-3 วัน' },
   freeShipping: { en: 'Free shipping', th: 'ส่งฟรี' },
 
   // Tracking
@@ -190,7 +197,7 @@ export const TX: Record<string, Record<Lang, string>> = {
     th: 'ใช้คะแนนได้เมื่อชำระด้วย PromptPay หรือโอนเงินผ่านธนาคาร',
   },
 
-  // Stripe (international card payment) — TH translations included for parity
+  // Stripe (international card payment) - TH translations included for parity
   // even though the Thai checkout path never reaches this branch.
   stripeRedirectHeading: { en: 'Secure checkout', th: 'ชำระเงินอย่างปลอดภัย' },
   stripeRedirectBody: {
@@ -215,15 +222,15 @@ export const TX: Record<string, Record<Lang, string>> = {
   },
   orderReference: { en: 'Order Reference', th: 'หมายเลขคำสั่งซื้อ' },
   orderRefHint: {
-    en: 'Save this — you can use it on /track to follow your shipment.',
+    en: 'Save this - you can use it on /track to follow your shipment.',
     th: 'บันทึกหมายเลขนี้ไว้ คุณสามารถใช้ที่ /track เพื่อติดตามพัสดุได้',
   },
   yourOrder: { en: 'Your order', th: 'คำสั่งซื้อของคุณ' },
   confirmationSentTo: { en: 'Confirmation sent to', th: 'ส่งอีเมลยืนยันไปที่' },
   whatsNext: { en: 'What happens next:', th: 'ขั้นตอนถัดไป:' },
   nextStepPack: {
-    en: "We'll carefully pack your books on the next shipping day (Mondays from Bangkok).",
-    th: 'เราจะแพ็คหนังสือของคุณอย่างพิถีพิถันในวันจัดส่งครั้งถัดไป (ทุกวันจันทร์จากกรุงเทพฯ)',
+    en: "We'll carefully pack your books for posting within 2-3 days in Thailand.",
+    th: 'เราจะแพ็คหนังสือของคุณอย่างพิถีพิถันและจัดส่งในไทยภายใน 2-3 วัน',
   },
   nextStepShip: {
     en: "You'll get a tracking number by email once your parcel ships.",
@@ -231,7 +238,7 @@ export const TX: Record<string, Record<Lang, string>> = {
   },
   processingOrder: { en: 'Processing your order', th: 'กำลังดำเนินการคำสั่งซื้อ' },
   processingBody: {
-    en: "Your payment is being verified. We'll send a confirmation email to {email} as soon as it's confirmed — usually within a minute.",
+    en: "Your payment is being verified. We'll send a confirmation email to {email} as soon as it's confirmed - usually within a minute.",
     th: 'เรากำลังตรวจสอบการชำระเงินของคุณ จะส่งอีเมลยืนยันไปที่ {email} ทันทีที่ตรวจสอบเสร็จ - โดยปกติภายในไม่กี่นาที',
   },
   closeSafely: {
@@ -245,7 +252,7 @@ export const TX: Record<string, Record<Lang, string>> = {
   },
   cancelledHeading: { en: 'Payment cancelled', th: 'การชำระเงินถูกยกเลิก' },
   cancelledBody: {
-    en: "No worries — your cart is still saved. Whenever you're ready, your books are waiting for you.",
+    en: "No worries - your cart is still saved. Whenever you're ready, your books are waiting for you.",
     th: 'ไม่ต้องกังวล - ตะกร้าของคุณยังถูกเก็บไว้ เมื่อคุณพร้อม หนังสือของคุณรออยู่',
   },
   tryAgain: { en: 'Try Again', th: 'ลองใหม่อีกครั้ง' },
@@ -283,9 +290,9 @@ export const TX: Record<string, Record<Lang, string>> = {
   // --- NEW KEYS ---
 
   // Homepage
-  heroSubtitle: { en: 'A curated collection of rare vintage books on flowers, nature, and the botanical world — each one beautiful enough to display, meaningful enough to keep.', th: 'คัดสรรหนังสือเก่าหายากเกี่ยวกับดอกไม้ ธรรมชาติ และพฤกษศาสตร์ — สวยงามพอที่จะตั้งโชว์ มีคุณค่าพอที่จะเก็บรักษาไว้' },
+  heroSubtitle: { en: 'A curated collection of rare vintage books on flowers, nature, and the botanical world - each one beautiful enough to display, meaningful enough to keep.', th: 'คัดสรรหนังสือเก่าหายากเกี่ยวกับดอกไม้ ธรรมชาติ และพฤกษศาสตร์ - สวยงามพอที่จะตั้งโชว์ มีคุณค่าพอที่จะเก็บรักษาไว้' },
   welcomeText: {
-    en: 'OBS Books is a small Bangkok bookshop specialising in illustrated books about the natural world — field guides, botanical prints, fairy tales, nature journals, and cookbooks. We source vintage and secondhand titles, mostly imported, each one chosen because we could not find it anywhere else.',
+    en: 'OBS Books is a small Bangkok bookshop specialising in illustrated books about the natural world - field guides, botanical prints, fairy tales, nature journals, and cookbooks. We source vintage and secondhand titles, mostly imported, each one chosen because we could not find it anywhere else.',
     th: 'OBS Books เป็นร้านหนังสือเล็กๆ ในกรุงเทพฯ ที่เชี่ยวชาญด้านหนังสือภาพประกอบเกี่ยวกับโลกธรรมชาติ ไม่ว่าจะเป็นคู่มือพรรณไม้ ภาพพิมพ์พฤกษศาสตร์ เทพนิยาย บันทึกธรรมชาติ และตำราอาหาร เราคัดสรรหนังสือเก่าและมือสองที่นำเข้าจากต่างประเทศ โดยแต่ละเล่มได้รับการเลือกเพราะหาไม่ได้จากที่อื่น',
   },
   newArrivalsTitle: { en: 'Newly Found', th: 'คัดมาใหม่' },
@@ -294,40 +301,40 @@ export const TX: Record<string, Record<Lang, string>> = {
   newlyArrivedHeadlineAccent: { en: 'off the shelf.', th: 'มาใหม่' },
   newlyArrivedBrowseBtn:      { en: 'Browse all →', th: 'ดูทั้งหมด →' },
   shopByCategoryTitle: { en: 'Explore the Collection', th: 'สำรวจคอลเลคชัน' },
-  shippingBanner: { en: 'We ship every Monday — Thailand Post, Kerry, Flash Express, and J&T available. Free shipping on all orders.', th: 'จัดส่งทุกวันจันทร์ — ผ่าน ไปรษณีย์ไทย, Kerry, Flash Express และ J&T ส่งฟรีทุกออเดอร์' },
+  shippingBanner: { en: 'Thai orders are posted within 2-3 days - Thailand Post, Kerry, Flash Express, and J&T available. Free shipping on all orders.', th: 'จัดส่งภายใน 2-3 วัน - ผ่าน ไปรษณีย์ไทย, Kerry, Flash Express และ J&T ส่งฟรีทุกออเดอร์' },
 
   // Category descriptions
-  catWildFlowers: { en: 'Flowers that bloom beyond the garden wall. This collection celebrates the untamed beauty of wildflowers from around the world — through botanical illustration, field guides, and nature writing at its most lyrical.', th: 'ดอกไม้ที่บานนอกรั้วสวน คอลเลคชันนี้เฉลิมฉลองความงามที่ไม่ถูกกักขังของดอกไม้ป่าจากทั่วโลก ผ่านภาพประกอบพฤกษศาสตร์ คู่มือภาคสนาม และงานเขียนธรรมชาติที่เต็มไปด้วยบทกวี' },
+  catWildFlowers: { en: 'Flowers that bloom beyond the garden wall. This collection celebrates the untamed beauty of wildflowers from around the world - through botanical illustration, field guides, and nature writing at its most lyrical.', th: 'ดอกไม้ที่บานนอกรั้วสวน คอลเลคชันนี้เฉลิมฉลองความงามที่ไม่ถูกกักขังของดอกไม้ป่าจากทั่วโลก ผ่านภาพประกอบพฤกษศาสตร์ คู่มือภาคสนาม และงานเขียนธรรมชาติที่เต็มไปด้วยบทกวี' },
   catGardenRoses: { en: 'For those who tend their garden with the same devotion others give to art. Books on English gardens, rose varieties, planting traditions, and the quiet pleasures of cultivated beauty.', th: 'สำหรับผู้ที่ดูแลสวนด้วยใจรักเช่นเดียวกับงานศิลปะ หนังสือเกี่ยวกับสวนอังกฤษ พันธุ์กุหลาบ ประเพณีการปลูก และความสุขเงียบๆ ของความงามที่ถูกบ่มเพาะ' },
   catTreesPlants: { en: 'From ancient forests to the kitchen garden. A collection celebrating trees, herbs, and fruits through botanical illustration, herbal lore, and the rich history of plants that have fed, healed, and inspired us for centuries.', th: 'จากป่าโบราณถึงสวนครัว คอลเลคชันที่เฉลิมฉลองต้นไม้ สมุนไพร และผลไม้ ผ่านภาพประกอบพฤกษศาสตร์ ตำนานสมุนไพร และประวัติศาสตร์อันยาวนานของพืชที่หล่อเลี้ยง รักษา และสร้างแรงบันดาลใจแก่มนุษย์มาตลอดหลายศตวรรษ' },
-  catButterflies: { en: 'The world in miniature — illustrated with extraordinary precision. These volumes reveal the hidden wonder of insects and butterflies through the eyes of naturalists who dedicated their lives to looking closely.', th: 'โลกในขนาดจิ๋ว — วาดด้วยความละเอียดอย่างเหลือเชื่อ หนังสือเหล่านี้เผยให้เห็นความมหัศจรรย์ที่ซ่อนอยู่ของแมลงและผีเสื้อ ผ่านสายตาของนักธรรมชาติวิทยาที่อุทิศชีวิตเพื่อการสังเกตอย่างถี่ถ้วน' },
+  catButterflies: { en: 'The world in miniature - illustrated with extraordinary precision. These volumes reveal the hidden wonder of insects and butterflies through the eyes of naturalists who dedicated their lives to looking closely.', th: 'โลกในขนาดจิ๋ว - วาดด้วยความละเอียดอย่างเหลือเชื่อ หนังสือเหล่านี้เผยให้เห็นความมหัศจรรย์ที่ซ่อนอยู่ของแมลงและผีเสื้อ ผ่านสายตาของนักธรรมชาติวิทยาที่อุทิศชีวิตเพื่อการสังเกตอย่างถี่ถ้วน' },
   catWildlifeAnimals: { en: 'From the forest canopy to the open savanna. A collection celebrating birds, mammals, and wild creatures through vintage field guides, natural history illustration, and the timeless art of observing the animal world with wonder and precision.', th: 'จากยอดป่าสู่ทุ่งกว้าง คอลเลคชันที่เฉลิมฉลองนก สัตว์เลี้ยงลูกด้วยนม และสิ่งมีชีวิตในป่า ผ่านคู่มือภาคสนามวินเทจ ภาพประกอบประวัติศาสตร์ธรรมชาติ และศิลปะแห่งการสังเกตโลกสัตว์ด้วยความอัศจรรย์และความละเอียดถี่ถ้วน' },
-  catCookbooks: { en: 'Cookbooks as beautiful objects — and the books that celebrate the rituals of tea. Vintage illustrated editions filled with hand-drawn ingredients, painted table settings, and recipes from an era when cooking and taking tea were considered art forms worth documenting.', th: 'หนังสือทำอาหารในฐานะสิ่งของสวยงาม และหนังสือที่เฉลิมฉลองพิธีชงชา ฉบับวินเทจพร้อมภาพประกอบที่เต็มไปด้วยภาพวาดวัตถุดิบและสูตรอาหารจากยุคที่การทำอาหารและการชงชาถือเป็นงานศิลปะที่ควรค่าแก่การบันทึก' },
-  catTeaCountry: { en: 'Books that slow the world down. This collection celebrates the unhurried rhythms of country living and the naturalists who documented it — cottage gardens, seasonal walks, hand-illustrated nature journals, and the quiet art of paying attention to the world outside your door.', th: 'หนังสือที่ทำให้โลกช้าลง คอลเลคชันนี้เฉลิมฉลองจังหวะชีวิตชนบทและนักธรรมชาติวิทยาที่บันทึกมันไว้ สวนกระท่อม การเดินตามฤดูกาล บันทึกธรรมชาติวาดด้วยมือ และศิลปะแห่งการใส่ใจโลกรอบตัว' },
-  catFairyTales: { en: 'Once upon a time, books were made to enchant. Illustrated fairy tales, folklore, and fantasy editions with artwork that transports you — timeless stories that deserve to be held, not just read.', th: 'กาลครั้งหนึ่ง หนังสือถูกสร้างมาเพื่อมนต์ขลัง นิทานพื้นบ้าน ตำนาน และแฟนตาซีพร้อมภาพประกอบที่พาคุณเดินทาง เรื่องราวเหนือกาลเวลาที่ควรถูกถือในมือ ไม่ใช่แค่อ่านผ่านตา' },
-  catArtJournals: { en: 'Books where illustration is the point. From fine art prints and sketchbooks to botanical drawings, whimsical picture books, and artist monographs — a collection for readers who believe a beautiful image is worth a thousand words, and a thousand words still cannot replace it.', th: 'หนังสือที่ภาพประกอบคือจุดหมายปลายทาง ตั้งแต่ภาพพิมพ์ศิลปะและสมุดสเก็ตช์ ไปจนถึงภาพวาดพฤกษศาสตร์ หนังสือภาพที่มีเสน่ห์ และหนังสือศิลปิน สำหรับผู้อ่านที่เชื่อว่าภาพสวยงามหนึ่งภาพมีค่ามากกว่าคำพันคำ' },
-  catRareItems: { en: 'The ones that stop you mid-scroll. First editions, out-of-print treasures, and illustrated volumes so beautiful they belong in a collection. Difficult to find, priced to reflect it — and worth every baht.', th: 'หนังสือที่ทำให้คุณหยุดเลื่อนหน้าจอ ฉบับพิมพ์ครั้งแรก สิ่งพิมพ์ที่หาได้ยาก และหนังสือภาพประกอบที่สวยงามจนสมควรอยู่ในคอลเลคชัน หายาก ราคาสะท้อนคุณค่า — และคุ้มค่าทุกบาท' },
-  catEmbroideryFabric: { en: 'Vintage linens, hand embroidery, and the quiet craft of making things by hand. A collection of embroidered tablecloths, runners, and textile pieces alongside pattern books and fabric guides — for those who find beauty in thread, cloth, and the meditative rhythm of the stitch.', th: 'ผ้าลินินวินเทจ งานปักมือ และความงดงามของงานทำมือ คอลเลคชันผ้าปูโต๊ะปักมือ ผ้ารองจาน และผ้าปักวินเทจ พร้อมด้วยหนังสือลายปักและคู่มือผ้า สำหรับผู้ที่เห็นความงามในด้าย ผ้า และจังหวะสงบของการปัก' },
-  catSale: { en: 'Dead stock clearance — beautiful books at reduced prices. Each title is one of a kind, so once it is gone, it is gone. A good place to look if you are after something special without the wait.', th: 'เคลียร์สต็อก — หนังสือสวยในราคาพิเศษ แต่ละเล่มมีเพียงเล่มเดียว เมื่อหมดแล้วหมดเลย เหมาะสำหรับผู้ที่มองหาของพิเศษในราคาที่เข้าถึงได้' },
+  catCookbooks: { en: 'Cookbooks as beautiful objects - and the books that celebrate the rituals of tea. Vintage illustrated editions filled with hand-drawn ingredients, painted table settings, and recipes from an era when cooking and taking tea were considered art forms worth documenting.', th: 'หนังสือทำอาหารในฐานะสิ่งของสวยงาม และหนังสือที่เฉลิมฉลองพิธีชงชา ฉบับวินเทจพร้อมภาพประกอบที่เต็มไปด้วยภาพวาดวัตถุดิบและสูตรอาหารจากยุคที่การทำอาหารและการชงชาถือเป็นงานศิลปะที่ควรค่าแก่การบันทึก' },
+  catTeaCountry: { en: 'Books that slow the world down. This collection celebrates the unhurried rhythms of country living and the naturalists who documented it - cottage gardens, seasonal walks, hand-illustrated nature journals, and the quiet art of paying attention to the world outside your door.', th: 'หนังสือที่ทำให้โลกช้าลง คอลเลคชันนี้เฉลิมฉลองจังหวะชีวิตชนบทและนักธรรมชาติวิทยาที่บันทึกมันไว้ สวนกระท่อม การเดินตามฤดูกาล บันทึกธรรมชาติวาดด้วยมือ และศิลปะแห่งการใส่ใจโลกรอบตัว' },
+  catFairyTales: { en: 'Once upon a time, books were made to enchant. Illustrated fairy tales, folklore, and fantasy editions with artwork that transports you - timeless stories that deserve to be held, not just read.', th: 'กาลครั้งหนึ่ง หนังสือถูกสร้างมาเพื่อมนต์ขลัง นิทานพื้นบ้าน ตำนาน และแฟนตาซีพร้อมภาพประกอบที่พาคุณเดินทาง เรื่องราวเหนือกาลเวลาที่ควรถูกถือในมือ ไม่ใช่แค่อ่านผ่านตา' },
+  catArtJournals: { en: 'Books where illustration is the point. From fine art prints and sketchbooks to botanical drawings, whimsical picture books, and artist monographs - a collection for readers who believe a beautiful image is worth a thousand words, and a thousand words still cannot replace it.', th: 'หนังสือที่ภาพประกอบคือจุดหมายปลายทาง ตั้งแต่ภาพพิมพ์ศิลปะและสมุดสเก็ตช์ ไปจนถึงภาพวาดพฤกษศาสตร์ หนังสือภาพที่มีเสน่ห์ และหนังสือศิลปิน สำหรับผู้อ่านที่เชื่อว่าภาพสวยงามหนึ่งภาพมีค่ามากกว่าคำพันคำ' },
+  catRareItems: { en: 'The ones that stop you mid-scroll. First editions, out-of-print treasures, and illustrated volumes so beautiful they belong in a collection. Difficult to find, priced to reflect it - and worth every baht.', th: 'หนังสือที่ทำให้คุณหยุดเลื่อนหน้าจอ ฉบับพิมพ์ครั้งแรก สิ่งพิมพ์ที่หาได้ยาก และหนังสือภาพประกอบที่สวยงามจนสมควรอยู่ในคอลเลคชัน หายาก ราคาสะท้อนคุณค่า - และคุ้มค่าทุกบาท' },
+  catEmbroideryFabric: { en: 'Vintage linens, hand embroidery, and the quiet craft of making things by hand. A collection of embroidered tablecloths, runners, and textile pieces alongside pattern books and fabric guides - for those who find beauty in thread, cloth, and the meditative rhythm of the stitch.', th: 'ผ้าลินินวินเทจ งานปักมือ และความงดงามของงานทำมือ คอลเลคชันผ้าปูโต๊ะปักมือ ผ้ารองจาน และผ้าปักวินเทจ พร้อมด้วยหนังสือลายปักและคู่มือผ้า สำหรับผู้ที่เห็นความงามในด้าย ผ้า และจังหวะสงบของการปัก' },
+  catSale: { en: 'Dead stock clearance - beautiful books at reduced prices. Each title is one of a kind, so once it is gone, it is gone. A good place to look if you are after something special without the wait.', th: 'เคลียร์สต็อก - หนังสือสวยในราคาพิเศษ แต่ละเล่มมีเพียงเล่มเดียว เมื่อหมดแล้วหมดเลย เหมาะสำหรับผู้ที่มองหาของพิเศษในราคาที่เข้าถึงได้' },
 
   // Product page
-  conditionLikeNew: { en: 'Like New — Shows no signs of use. Pages are bright and unmarked, binding is firm, covers are clean. A rare find in this condition.', th: 'เหมือนใหม่ — ไม่มีร่องรอยการใช้งาน หน้ากระดาษสดใสและไม่มีรอยขีด สันหนังสือแน่น ปกสะอาด หาได้ยากมากในสภาพนี้' },
-  conditionVeryGood: { en: 'Very Good — Gently used with minimal wear. May show light marks on the cover or faint aging on page edges, but the interior is clean and the book is complete.', th: 'ดีมาก — ผ่านการใช้งานเล็กน้อย อาจมีรอยเล็กน้อยบนปก หรือขอบกระดาษเหลืองตามอายุ แต่ภายในสะอาดและสมบูรณ์' },
-  conditionGood: { en: 'Good — A well-loved copy with visible signs of age and use. The story is intact, the illustrations are clear, and the character of time only adds to its charm.', th: 'ดี — หนังสือที่ถูกรัก มีร่องรอยของกาลเวลาและการใช้งาน เนื้อหาสมบูรณ์ ภาพประกอบชัดเจน และเสน่ห์ของความเก่าแก่ก็เป็นส่วนหนึ่งของมัน' },
+  conditionLikeNew: { en: 'Like New - Shows no signs of use. Pages are bright and unmarked, binding is firm, covers are clean. A rare find in this condition.', th: 'เหมือนใหม่ - ไม่มีร่องรอยการใช้งาน หน้ากระดาษสดใสและไม่มีรอยขีด สันหนังสือแน่น ปกสะอาด หาได้ยากมากในสภาพนี้' },
+  conditionVeryGood: { en: 'Very Good - Gently used with minimal wear. May show light marks on the cover or faint aging on page edges, but the interior is clean and the book is complete.', th: 'ดีมาก - ผ่านการใช้งานเล็กน้อย อาจมีรอยเล็กน้อยบนปก หรือขอบกระดาษเหลืองตามอายุ แต่ภายในสะอาดและสมบูรณ์' },
+  conditionGood: { en: 'Good - A well-loved copy with visible signs of age and use. The story is intact, the illustrations are clear, and the character of time only adds to its charm.', th: 'ดี - หนังสือที่ถูกรัก มีร่องรอยของกาลเวลาและการใช้งาน เนื้อหาสมบูรณ์ ภาพประกอบชัดเจน และเสน่ห์ของความเก่าแก่ก็เป็นส่วนหนึ่งของมัน' },
   outOfStock: { en: 'This title has found its home. Follow us on Instagram @obs_books to be first to know when new titles arrive.', th: 'หนังสือเล่มนี้มีเจ้าของแล้ว ติดตามเราบน Instagram @obs_books เพื่อรู้ก่อนใครเมื่อมีหนังสือใหม่เข้ามา' },
 
   // Cart & checkout
   cartTitle: { en: 'Your Collection', th: 'คอลเลคชันของคุณ' },
-  paymentInstructions: { en: 'We accept payment via PromptPay and bank transfer. Once you\'ve placed your order, please transfer the total amount and send us your payment slip via LINE or Instagram. We\'ll confirm your order and ship the following Monday.', th: 'เรารับชำระผ่าน PromptPay และการโอนเงินผ่านธนาคาร หลังจากสั่งซื้อแล้ว กรุณาโอนเงินตามยอดและส่งสลิปมาให้เราทาง LINE หรือ Instagram เราจะยืนยันออเดอร์และจัดส่งในวันจันทร์ถัดไป' },
-  orderConfirmed: { en: 'Your order is confirmed. Thank you for choosing OBS Books — we hope this book brings you as much joy as it brought us to find it. Your parcel will be dispatched this Monday.', th: 'ออเดอร์ของคุณได้รับการยืนยันแล้ว ขอบคุณที่เลือก OBS Books เราหวังว่าหนังสือเล่มนี้จะมอบความสุขให้คุณเท่ากับที่เรามีความสุขในการค้นพบมัน พัสดุของคุณจะถูกจัดส่งในวันจันทร์นี้' },
-  shippingNote: { en: 'All orders are carefully wrapped and shipped every Monday. Tracking numbers are provided once your parcel is dispatched. Free shipping on every order.', th: 'ทุกออเดอร์จะถูกห่ออย่างพิถีพิถันและจัดส่งทุกวันจันทร์ เราจะแจ้งเลขพัสดุเมื่อส่งของแล้ว ส่งฟรีทุกออเดอร์' },
+  paymentInstructions: { en: 'We accept payment via PromptPay and bank transfer. Once you\'ve placed your order, please transfer the total amount and send us your payment slip via LINE or Instagram. We\'ll confirm your order and post Thai orders within 2-3 days.', th: 'เรารับชำระผ่าน PromptPay และการโอนเงินผ่านธนาคาร หลังจากสั่งซื้อแล้ว กรุณาโอนเงินตามยอดและส่งสลิปมาให้เราทาง LINE หรือ Instagram เราจะยืนยันออเดอร์และจัดส่งภายใน 2-3 วัน' },
+  orderConfirmed: { en: 'Your order is confirmed. Thank you for choosing OBS Books - we hope this book brings you as much joy as it brought us to find it. Your parcel will be posted within 2-3 days.', th: 'ออเดอร์ของคุณได้รับการยืนยันแล้ว ขอบคุณที่เลือก OBS Books เราหวังว่าหนังสือเล่มนี้จะมอบความสุขให้คุณเท่ากับที่เรามีความสุขในการค้นพบมัน พัสดุของคุณจะถูกจัดส่งภายใน 2-3 วัน' },
+  shippingNote: { en: 'All orders are carefully wrapped and posted within 2-3 days. Tracking numbers are provided once your parcel is dispatched. Free shipping on every order.', th: 'ทุกออเดอร์จะถูกห่ออย่างพิถีพิถันและจัดส่งภายใน 2-3 วัน เราจะแจ้งเลขพัสดุเมื่อส่งของแล้ว ส่งฟรีทุกออเดอร์' },
 
   // About page
   aboutStory: {
-    en: 'It started with a book I could not stop thinking about. I have two degrees in plant science, but nothing in my studies looked like the illustrations in that first field guide — Marjorie Blamey\'s plates in The Alpine Flowers of Britain and Europe, painted from living specimens with the carefulness of a scientist and the eye of someone who loved what she was looking at. I bought one copy. Then another. Then I started finding them for other people.\n\nOBS Books opened in Bangkok in 2023. Every book passes through our hands before it reaches yours — we check every page, note every mark, and choose only what we would be proud to own ourselves. Most of what we carry is imported, and some titles are the only copy in Thailand. When a copy sells, we look for another one.\n\nWe ship from Bangkok every week. Thailand orders arrive in 2–3 days. International orders in 5–10 days. Books are wrapped in tissue and linen string with a small slip noting the book, illustrator, and year.',
+    en: 'It started with a book I could not stop thinking about. I have two degrees in plant science, but nothing in my studies looked like the illustrations in that first field guide - Marjorie Blamey\'s plates in The Alpine Flowers of Britain and Europe, painted from living specimens with the carefulness of a scientist and the eye of someone who loved what she was looking at. I bought one copy. Then another. Then I started finding them for other people.\n\nOBS Books opened in Bangkok in 2023. Every book passes through our hands before it reaches yours - we check every page, note every mark, and choose only what we would be proud to own ourselves. Most of what we carry is imported, and some titles are the only copy in Thailand. When a copy sells, we look for another one.\n\nWe ship from Bangkok every week. Thailand orders arrive in 2–3 days. International orders in 5–10 days. Books are wrapped in tissue and linen string with a small slip noting the book, illustrator, and year.',
     th: 'มันเริ่มต้นจากหนังสือที่ฉันคิดไม่ออก ฉันมีสองปริญญาด้านพืชศาสตร์ แต่ไม่มีอะไรในการเรียนที่มีภาพประกอบสวยงามเหมือนคู่มือภาคสนามเล่มแรกนั้น แผ่นภาพของ Marjorie Blamey ใน The Alpine Flowers of Britain and Europe วาดจากตัวอย่างที่มีชีวิตด้วยความพิถีพิถันของนักวิทยาศาสตร์และสายตาของคนที่รักสิ่งที่เธอมองอยู่ ฉันซื้อมาหนึ่งเล่ม แล้วก็อีกเล่ม แล้วก็เริ่มหามาให้คนอื่น\n\nOBS Books เปิดในกรุงเทพฯ เมื่อปี 2023 หนังสือทุกเล่มผ่านมือเราก่อนจะถึงมือคุณ เราตรวจสอบทุกหน้า บันทึกทุกรอยตำหนิ และเลือกเฉพาะสิ่งที่เราภูมิใจจะเป็นเจ้าของ หนังสือส่วนใหญ่ที่เราขายเป็นของนำเข้า และบางเล่มเป็นสำเนาเดียวในประเทศไทย เมื่อขายได้เราก็จะหามาอีก\n\nเราจัดส่งจากกรุงเทพฯ ทุกสัปดาห์ ออเดอร์ในไทยได้รับภายใน 2–3 วัน ต่างประเทศ 5–10 วัน หนังสือห่อด้วยกระดาษทิชชูและเชือกลินินพร้อมบันทึกเล็กๆ',
   },
-  aboutContact: { en: 'We love hearing from fellow book lovers. Find us on Instagram and TikTok at @obs_books — or send us a message to ask about a title, request something specific, or simply say hello.', th: 'เรายินดีรับฟังเพื่อนนักอ่านทุกคน ติดตามเราบน Instagram และ TikTok ที่ @obs_books หรือส่งข้อความมาเพื่อสอบถามเกี่ยวกับหนังสือ ขอหนังสือที่ต้องการ หรือแค่อยากทักทาย' },
+  aboutContact: { en: 'We love hearing from fellow book lovers. Find us on Instagram and TikTok at @obs_books - or send us a message to ask about a title, request something specific, or simply say hello.', th: 'เรายินดีรับฟังเพื่อนนักอ่านทุกคน ติดตามเราบน Instagram และ TikTok ที่ @obs_books หรือส่งข้อความมาเพื่อสอบถามเกี่ยวกับหนังสือ ขอหนังสือที่ต้องการ หรือแค่อยากทักทาย' },
 
   // Navigation & footer (new aliases)
   navShop: { en: 'Shop', th: 'ช้อป' },
@@ -335,7 +342,7 @@ export const TX: Record<string, Record<Lang, string>> = {
   navAbout: { en: 'About', th: 'เกี่ยวกับเรา' },
   navContact: { en: 'Contact', th: 'ติดต่อ' },
   navCart: { en: 'Cart', th: 'ตะกร้า' },
-  footerTagline: { en: 'The Book Itself Is a Treasure \u273f Bangkok, Thailand. Shipping every Monday.', th: 'The Book Itself Is a Treasure \u273f กรุงเทพฯ จัดส่งทุกวันจันทร์' },
+  footerTagline: { en: 'The Book Itself Is a Treasure \u273f Bangkok, Thailand. Posted within 2-3 days.', th: 'The Book Itself Is a Treasure \u273f กรุงเทพฯ จัดส่งภายใน 2-3 วัน' },
 
   // Contact section
   findUsTitle: { en: 'Find Us', th: 'ติดตามเรา' },
@@ -378,7 +385,7 @@ export const TX: Record<string, Record<Lang, string>> = {
   heroHeadlineL2: { en: 'could not find', th: 'จากที่ไหน' },
   heroHeadlineAccent: { en: 'anywhere else.', th: 'จากที่อื่นไม่เจอ' },
   heroLead: {
-    en: 'Field guides, botanical plates, fairy tales, sketchbooks, cookbooks. Imported, second-hand, sometimes the only copy in Thailand — slowly curated by one obsessed reader.',
+    en: 'Field guides, botanical plates, fairy tales, sketchbooks, cookbooks. Imported, second-hand, sometimes the only copy in Thailand - slowly curated by one obsessed reader.',
     th: 'คู่มือพรรณไม้ ภาพพิมพ์พฤกษศาสตร์ เทพนิยาย สมุดสเก็ตช์ และตำราอาหาร นำเข้าและมือสอง บางเล่มมีเพียงเล่มเดียวในประเทศไทย คัดสรรอย่างช้า ๆ โดยนักอ่านผู้หลงใหลในหนังสือ',
   },
   heroBrowseBtn: { en: 'Browse the shelves', th: 'เลือกชมหนังสือ' },

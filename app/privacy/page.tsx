@@ -1,5 +1,6 @@
 import { Metadata } from 'next'
 import Link from 'next/link'
+import PrivacyPixelNotice from '@/components/layout/PrivacyPixelNotice'
 
 export const metadata: Metadata = {
   title: 'Privacy Policy | OBS Books',
@@ -62,22 +63,23 @@ export default function PrivacyPage() {
           <h2 className="font-heading text-xl text-ink mb-3">Why We Collect It</h2>
           <p className="text-sm text-ink-light leading-relaxed">
             Your information is used to fulfil your order, send order and shipping updates, and
-            respond if you contact us. That is the whole list.
+            respond if you contact us.
           </p>
         </section>
 
         <section>
           <h2 className="font-heading text-xl text-ink mb-3">What We Do Not Do</h2>
           <p className="text-sm text-ink-light leading-relaxed">
-            We do not sell or rent your information to anyone. We do not run advertising trackers
-            or pixels on this site, and we do not use your data for targeted advertising.
+            We do not sell or rent your information to anyone.
           </p>
         </section>
+
+        <PrivacyPixelNotice />
 
         <section>
           <h2 className="font-heading text-xl text-ink mb-3">Cookies</h2>
           <p className="text-sm text-ink-light leading-relaxed">
-            This site does not use advertising or tracking cookies. Your shopping cart is stored
+            Your shopping cart is stored
             in your browser, not in a cookie. Our live chat widget (Tawk.to) and our payment
             processor (Stripe) may set their own cookies when you use those features, so they can
             work properly.

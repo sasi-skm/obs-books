@@ -1,0 +1,92 @@
+'use client'
+
+import { Suspense, useEffect } from 'react'
+import { usePathname, useSearchParams } from 'next/navigation'
+
+type Pixel = ((...args: unknown[]) => void) & { callMethod?: (...args: unknown[]) => void; queue: unknown[][]; push?: Pixel; loaded?: boolean; version?: string; disablePushState?: boolean }
+declare global { interface Window { fbq?: Pixel; _fbq?: Pixel } }
+const pixelId = process.env.NEXT_PUBLIC_META_PIXEL_ID
+
+// Meta attaches the full page URL to every event. Never send anything while
+// the URL could identify an order or a person:
+// - private pages (order numbers in the path, account, auth, admin);
+// - any page whose query has a key outside the SAFE_PARAM allowlist. Example:
+//   /checkout/success?session_id= renders the buyer's name, email and items to
+//   whoever has the URL, so the session id works as a bearer token. The success
+//   page must strip its query (history.replaceState) before it calls trackMeta.
+const PRIVATE_ROUTE = /^\/(admin|track|slip-upload|account|login|signup|forgot-password|reset-password|order)(\/|$)/
+// Allowlist, not a denylist: a page is trackable only if EVERY query key is
+// known to be harmless (ad-campaign tags and storefront filters).
+const SAFE_PARAM = /^(utm_[a-z0-9_]+|fbclid|gclid|ttclid|author|category|q|lang|sort|page)$/
+
+export function isPrivateLocation(pathname: string, search: string): boolean {
+  if (PRIVATE_ROUTE.test(pathname)) return true
+  return Array.from(new URLSearchParams(search).keys()).some(key => !SAFE_PARAM.test(key.toLowerCase()))
+}
+
+// Meta also sends document.referrer. If this page was reached by a full page
+// load from one of our private URLs, stay silent. (Private pages also send
+// Referrer-Policy: no-referrer, see next.config.mjs; this is the second guard.)
+function referrerIsPrivate(): boolean {
+  if (!document.referrer) return false
+  try {
+    const ref = new URL(document.referrer)
+    if (ref.origin !== window.location.origin) return false
+    return isPrivateLocation(ref.pathname, ref.search)
+  } catch {
+    return true
+  }
+}
+
+const currentIsPrivate = () =>
+  typeof window === 'undefined' ||
+  isPrivateLocation(window.location.pathname, window.location.search) ||
+  referrerIsPrivate()
+
+function ensurePixel(): Pixel | undefined {
+  if (!pixelId || currentIsPrivate()) return
+  if (!window.fbq) {
+    const pixel: Pixel = Object.assign(function (...args: unknown[]) {
+      if (pixel.callMethod) pixel.callMethod(...args)
+      else pixel.queue.push(args)
+    }, { queue: [] as unknown[][] })
+    pixel.push = pixel; pixel.loaded = true; pixel.version = '2.0'
+    // No automatic PageView on history changes (would double-count and could
+    // report a private URL after an in-app navigation) and no automatic
+    // button/form event collection. Only the explicit, gated calls below send.
+    pixel.disablePushState = true
+    window.fbq = pixel; window._fbq = pixel
+    pixel('set', 'autoConfig', false, pixelId)
+    pixel('init', pixelId)
+    const script = document.createElement('script')
+    script.id = 'obs-meta-pixel'; script.async = true
+    script.src = 'https://connect.facebook.net/en_US/fbevents.js'
+    document.head.appendChild(script)
+  }
+  return window.fbq
+}
+
+export function trackMeta(event: string, data?: Record<string, unknown>, options?: { eventID?: string }) {
+  const pixel = ensurePixel()
+  if (pixel) pixel('track', event, data, options)
+}
+
+function PixelNavigation() {
+  const pathname = usePathname()
+  const search = useSearchParams().toString()
+  useEffect(() => {
+    if (!pixelId) return
+    if (isPrivateLocation(pathname, search)) {
+      // Pixel may already be loaded from a public page: stop all sending.
+      window.fbq?.('consent', 'revoke')
+      return
+    }
+    window.fbq?.('consent', 'grant')
+    trackMeta('PageView')
+  }, [pathname, search])
+  return null
+}
+
+export default function MetaPixel() {
+  return <Suspense fallback={null}><PixelNavigation /></Suspense>
+}

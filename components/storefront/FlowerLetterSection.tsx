@@ -24,7 +24,7 @@ export default function FlowerLetterSection() {
           alignItems: 'center',
         }}
       >
-        {/* Left — Image */}
+        {/* Left - Image */}
         <div
           style={{
             position: 'relative',
@@ -36,14 +36,14 @@ export default function FlowerLetterSection() {
         >
           <Image
             src="/images/flower-letter-promo.jpg"
-            alt="The Flower Letter — a monthly envelope from OBS Books"
+            alt="The Flower Letter - a monthly envelope from OBS Books"
             fill
             style={{ objectFit: 'cover' }}
             sizes="(max-width: 768px) 100vw, 500px"
           />
         </div>
 
-        {/* Right — Text */}
+        {/* Right - Text */}
         <div>
           <div
             style={{
@@ -56,7 +56,7 @@ export default function FlowerLetterSection() {
               fontWeight: 500,
             }}
           >
-            — {t('flSectionEyebrow')} —
+            - {t('flSectionEyebrow')} -
           </div>
 
           <h2

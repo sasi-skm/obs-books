@@ -23,7 +23,9 @@ export async function POST(req: NextRequest) {
     }
     if (bookId) revalidatePath(`/book/${bookId}`)
     revalidatePath('/shop')
-    revalidatePath('/')
+    revalidatePath('/', 'layout')
+    revalidatePath('/category/[slug]', 'page')
+    revalidatePath('/sitemap.xml')
 
     return NextResponse.json({ ok: true })
   } catch (err: unknown) {

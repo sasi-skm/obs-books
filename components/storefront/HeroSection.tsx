@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useLang } from '@/components/layout/LanguageContext';
 
@@ -18,18 +17,11 @@ export default function HeroSection() {
       }}
     >
       {/* Background image */}
-      <Image
-        src="/images/hero-1.jpg"
-        alt=""
-        fill
-        priority
-        sizes="100vw"
-        style={{
-          objectFit: 'cover',
-          objectPosition: 'center',
-          filter: 'saturate(0.85) brightness(0.97)',
-        }}
-      />
+      <picture>
+        <source type="image/webp" srcSet="/images/hero-1-480.webp 480w, /images/hero-1-960.webp 960w, /images/hero-1-1600.webp 1200w" sizes="100vw" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/images/hero-1-1600.webp" alt="" fetchPriority="high" sizes="100vw" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', filter: 'saturate(0.85) brightness(0.97)' }} />
+      </picture>
 
       {/* Dark scrim for text readability */}
       <div
@@ -64,7 +56,7 @@ export default function HeroSection() {
               marginBottom: '26px',
             }}
           >
-            — {t('heroEyebrow')} —
+            - {t('heroEyebrow')} -
           </div>
 
           <h1
@@ -164,7 +156,7 @@ export default function HeroSection() {
           color: 'rgba(245,240,230,0.6)',
         }}
       >
-        — {t('heroStrip')} —
+        - {t('heroStrip')} -
       </div>
     </section>
   );

@@ -48,10 +48,10 @@ const nextConfig = {
     // external fonts.googleapis.com or fonts.gstatic.com entries are needed.
     const csp = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' https://js.stripe.com https://embed.tawk.to https://*.tawk.to https://va.tawk.to",
+      "script-src 'self' 'unsafe-inline' https://connect.facebook.net https://www.facebook.com https://js.stripe.com https://embed.tawk.to https://*.tawk.to https://va.tawk.to",
       "style-src 'self' 'unsafe-inline'",
-      "connect-src 'self' https://xquzachvmptvrmovvlgc.supabase.co https://*.supabase.co https://api.stripe.com https://*.stripe.com https://hooks.stripe.com https://*.tawk.to https://va.tawk.to wss://*.tawk.to",
-      "img-src 'self' data: blob: https:",
+      "connect-src 'self' https://connect.facebook.net https://www.facebook.com https://xquzachvmptvrmovvlgc.supabase.co https://*.supabase.co https://api.stripe.com https://*.stripe.com https://hooks.stripe.com https://*.tawk.to https://va.tawk.to wss://*.tawk.to",
+      "img-src 'self' data: blob: https: https://connect.facebook.net https://www.facebook.com",
       "font-src 'self' data:",
       "frame-src https://*.stripe.com https://*.tawk.to",
       "worker-src 'self' blob:",
@@ -62,6 +62,8 @@ const nextConfig = {
     ].join('; ')
 
     return [
+      { source: '/images/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' }] },
+      ...['/checkout/:path*', '/login', '/signup', '/track/:path*', '/account/:path*'].map(source => ({ source, headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] })),
       {
         source: '/(.*)',
         headers: [
@@ -75,6 +77,14 @@ const nextConfig = {
           { key: 'Content-Security-Policy-Report-Only', value: csp },
         ],
       },
+      // Private pages carry order numbers / Stripe session ids in the URL
+      // (/checkout/success?session_id= shows the buyer's details). Never pass
+      // that URL on as a referrer, so the next page (and any tracker on it)
+      // cannot see it. Listed AFTER the catch-all so this value wins.
+      ...['/checkout/:path*', '/track/:path*', '/slip-upload/:path*', '/account/:path*', '/admin/:path*', '/login', '/signup', '/forgot-password', '/reset-password'].map(source => ({
+        source,
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      })),
     ]
   },
   async redirects() {

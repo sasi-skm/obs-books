@@ -1,5 +1,6 @@
 'use client';
 
+import { thumbSrc } from '@/lib/image'
 import Image from 'next/image';
 import Link from 'next/link';
 import { useLang } from '@/components/layout/LanguageContext';
@@ -33,7 +34,7 @@ export default function NewlyArrivedSection({ recentBooks }: NewlyArrivedSection
               color: 'rgba(44,36,24,0.5)',
               marginBottom: '10px',
             }}>
-              — {t('newlyArrivedEyebrow')} —
+              - {t('newlyArrivedEyebrow')} -
             </div>
             <h2 style={{
               fontFamily: 'var(--font-display)',
@@ -66,7 +67,7 @@ export default function NewlyArrivedSection({ recentBooks }: NewlyArrivedSection
           </Link>
         </div>
 
-        {/* Book cards — horizontal scroll mobile, 5-col grid desktop */}
+        {/* Book cards - horizontal scroll mobile, 5-col grid desktop */}
         <div className="flex gap-5 overflow-x-auto pb-2 lg:grid lg:grid-cols-5 lg:overflow-visible lg:pb-0">
           {recentBooks.map((book) => {
             const imageUrl = book.image_url || '/images/hero-botanical.jpeg';
@@ -103,7 +104,7 @@ export default function NewlyArrivedSection({ recentBooks }: NewlyArrivedSection
                   background: '#e8e2d8',
                 }}>
                   <Image
-                    src={imageUrl}
+                    src={thumbSrc(imageUrl)} onError={event => { const image = event.currentTarget; const original = imageUrl; if (image.getAttribute('src') !== original) image.src = original }}
                     alt={book.title || ''}
                     fill
                     sizes="(max-width: 1024px) 160px, 220px"

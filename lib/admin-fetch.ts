@@ -13,5 +13,10 @@ export async function adminFetch(url: string, options: RequestInit = {}): Promis
     headers.set('Authorization', `Bearer ${token}`)
   }
 
-  return fetch(url, { ...options, headers })
+  const response = await fetch(url, { ...options, headers })
+  if (response.ok && url.includes('upload')) {
+    const data = await response.clone().json().catch(() => null)
+    if (data?.unresized && typeof window !== 'undefined') window.dispatchEvent(new Event('obs-photo-unresized'))
+  }
+  return response
 }

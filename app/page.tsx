@@ -10,13 +10,13 @@ export const maxDuration = 10
 
 export const metadata: Metadata = {
   title: 'OBS Books - Vintage Illustrated Books | Bangkok, Thailand',
-  description: 'OBS Books is a curated used bookshop in Bangkok selling vintage illustrated books on flowers, nature, butterflies, cookbooks, and fairy tales. Ships worldwide every Monday.',
+  description: 'OBS Books is a curated used bookshop in Bangkok selling vintage illustrated books on flowers, nature, butterflies, cookbooks, and fairy tales. Thai orders are posted within 2-3 days. Ships worldwide.',
   alternates: { canonical: 'https://www.obsbooks.com' },
   openGraph: {
     title: 'OBS Books - Vintage Illustrated Books | Bangkok',
     description: 'Curated vintage & used illustrated books - flowers, nature, cookbooks & more. Ships worldwide from Bangkok.',
     url: 'https://www.obsbooks.com',
-    images: [{ url: '/images/obs-display.jpg', width: 1200, height: 630, alt: 'OBS Books collection' }],
+    images: [{ url: '/images/obs-share-1200x630.jpg', width: 1200, height: 630, alt: 'OBS Books collection' }],
   },
 }
 
@@ -27,7 +27,7 @@ export default async function HomePage() {
   const categoryCounts = CATEGORIES.map(cat => ({
     ...cat,
     count: books.filter(b => b.category === cat.id).length,
-  }))
+  })).filter(cat => cat.count > 0)
 
   const jsonLd = [
     {
@@ -37,7 +37,7 @@ export default async function HomePage() {
       description: 'Curated vintage and used illustrated books - especially flowers, nature, cookbooks, and fairy tales.',
       url: 'https://www.obsbooks.com',
       logo: 'https://www.obsbooks.com/images/logo-new.jpg',
-      image: 'https://www.obsbooks.com/images/obs-display.jpg',
+      image: 'https://www.obsbooks.com/images/obs-share-1200x630.jpg',
       address: {
         '@type': 'PostalAddress',
         addressLocality: 'Bangkok',

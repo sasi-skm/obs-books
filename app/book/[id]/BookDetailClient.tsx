@@ -2,6 +2,8 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react'
 import Image from 'next/image'
+import { thumbSrc } from '@/lib/image'
+import { trackMeta } from '@/components/layout/MetaPixel'
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch'
 import Link from 'next/link'
 import { Book } from '@/types'
@@ -157,9 +159,12 @@ const LINEN_GUIDE_COPY = {
 
 
 export default function BookDetailClient({ book, relatedBooks = [] }: { book: Book; relatedBooks?: Book[] }) {
-  const { addItem, removeItem, items } = useCart()
+  const { addItem, setIsOpen, items } = useCart()
   const { lang, t } = useLang()
   const { user } = useAuth()
+  useEffect(() => {
+    trackMeta('ViewContent', { content_ids: [book.id], content_type: 'product', value: book.price, currency: 'THB' })
+  }, [book.id, book.price])
   const category = CATEGORIES.find(c => c.id === book.category)
   const [showConditionGuide, setShowConditionGuide] = useState(false)
   const [waitlistJoined, setWaitlistJoined] = useState(false)
@@ -250,16 +255,11 @@ export default function BookDetailClient({ book, relatedBooks = [] }: { book: Bo
   const inCart = items.some(i => i.id === cartItemId)
   const isLowStock = !isSold && conditionStock > 0 && conditionStock <= 2
 
-  const _deliveryDate = new Date()
-  _deliveryDate.setDate(_deliveryDate.getDate() + 3)
-  const estimatedDelivery = _deliveryDate.toLocaleDateString('en-GB', {
-    weekday: 'long', day: 'numeric', month: 'long'
-  })
 
   const handleCart = () => {
     if (isSold) return
     if (inCart) {
-      removeItem(cartItemId)
+      setIsOpen(true)
     } else {
       addItem({
         id: cartItemId,
@@ -309,7 +309,7 @@ export default function BookDetailClient({ book, relatedBooks = [] }: { book: Bo
   return (
     <div className="pt-28 pb-16 px-6 min-h-screen bg-cream">
       <div className="max-w-[1100px] mx-auto">
-        <Link href="/shop" className="text-[11px] tracking-widest uppercase text-ink-muted hover:text-moss mb-6 inline-block transition-colors">
+        <Link href="/shop" className="text-[11px] tracking-widest uppercase text-ink-muted hover:text-moss mb-3 md:mb-6 inline-block transition-colors">
           {t('backHome')}
         </Link>
 
@@ -317,13 +317,12 @@ export default function BookDetailClient({ book, relatedBooks = [] }: { book: Bo
             auto and refuse to shrink below their content, so the zoom
             library's inline pixel sizing pushed the whole page wider
             than a phone (horizontal overflow on every book page). */}
-        <div className="grid md:grid-cols-[45%_55%] gap-10">
+        <div className="grid md:grid-cols-[45%_55%] gap-3 md:gap-10">
           {/* LEFT: Gallery + Description */}
           <div className="min-w-0">
             {/* Main image - portrait */}
             <div
-              className="relative overflow-hidden border border-sand mb-2"
-              style={{ aspectRatio: isTextile ? '4/5' : '2/3' }}
+              className={'relative overflow-hidden border border-sand mb-2 h-[200px] md:h-auto ' + (isTextile ? 'md:aspect-[4/5]' : 'md:aspect-[2/3]')}
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >
@@ -364,7 +363,7 @@ export default function BookDetailClient({ book, relatedBooks = [] }: { book: Bo
                         fill
                         className="object-cover"
                         sizes="(max-width: 768px) 100vw, 45vw"
-                        priority
+                        priority={activeImage === 0}
                       />
                     </div>
                   </TransformComponent>
@@ -424,7 +423,7 @@ export default function BookDetailClient({ book, relatedBooks = [] }: { book: Bo
 
             {/* Thumbnails */}
             {(galleryImages.length > 1 || book.video_url) && (
-              <div className="flex gap-2 overflow-x-auto pb-1 mb-6">
+              <div className="flex gap-2 overflow-x-auto pb-1 mb-1 md:mb-6">
                 {galleryImages.map((img, i) => (
                   <button
                     key={i}
@@ -432,7 +431,7 @@ export default function BookDetailClient({ book, relatedBooks = [] }: { book: Bo
                     className={'relative w-14 h-14 shrink-0 border-2 overflow-hidden transition-all ' +
                       (activeImage === i && !showVideo ? 'border-moss' : 'border-sand hover:border-moss/50')}
                   >
-                    <Image src={img} alt="" fill className="object-cover" sizes="56px" />
+                    <Image src={thumbSrc(img)} onError={event => { if (event.currentTarget.getAttribute('src') !== img) event.currentTarget.src = img }} alt="" fill className="object-cover" sizes="56px" />
                   </button>
                 ))}
                 {book.video_url && (
@@ -447,6 +446,7 @@ export default function BookDetailClient({ book, relatedBooks = [] }: { book: Bo
               </div>
             )}
 
+            <div className="hidden md:block">
             {/* Description */}
             {description && (
               <div className="border-t border-sand pt-5">
@@ -479,6 +479,7 @@ export default function BookDetailClient({ book, relatedBooks = [] }: { book: Bo
                 </div>
               )
             })()}
+            </div>
           </div>
 
           {/* RIGHT: Details + Specs + Related */}
@@ -514,6 +515,10 @@ export default function BookDetailClient({ book, relatedBooks = [] }: { book: Bo
                 {conditionStock === 1 ? 'Last one — order before it\'s gone' : `Only ${conditionStock} left — order before it\'s gone`}
               </div>
             )}
+
+            <div className="font-heading text-3xl font-semibold text-bark mb-2 md:hidden">
+              ฿{currentPrice.toLocaleString()}
+            </div>
 
             {/* Condition selector */}
             {hasConditionPrices && availableConditions.length > 0 ? (
@@ -577,7 +582,9 @@ export default function BookDetailClient({ book, relatedBooks = [] }: { book: Bo
               ✦ {isTextile ? t('linenHonest') : 'All books carefully inspected and honestly described'}
             </p>
 
-            <div className="font-heading text-3xl font-semibold text-bark mb-2">
+
+
+            <div className="font-heading text-3xl font-semibold text-bark mb-2 hidden md:block">
               ฿{currentPrice.toLocaleString()}
             </div>
 
@@ -616,7 +623,7 @@ export default function BookDetailClient({ book, relatedBooks = [] }: { book: Bo
                       ? 'border border-rose text-rose hover:bg-rose hover:text-white'
                       : 'bg-moss text-cream hover:opacity-90')}
                 >
-                  {inCart ? ('✓ ' + t('inCart')) : t('addToCart')}
+                  {inCart ? t('inCartView') : t('addToCart')}
                 </button>
               </div>
             ) : (
@@ -640,12 +647,47 @@ export default function BookDetailClient({ book, relatedBooks = [] }: { book: Bo
               </div>
             )}
 
+            <div className="md:hidden mb-6">
+            {/* Description */}
+            {description && (
+              <div className="border-t border-sand pt-5">
+                <p className="font-heading text-xs tracking-widest uppercase text-ink-muted mb-3">
+                  {isTextile ? t('aboutThisPiece') : t('aboutThisBook')}
+                </p>
+                <p className="font-cormorant text-base text-ink leading-relaxed whitespace-pre-line" style={{ fontSize: '1.05rem' }}>
+                  {description}
+                </p>
+              </div>
+            )}
+
+            {/* Textile condition note (bilingual, switches with site language) */}
+            {isTextile && (() => {
+              const note = lang === 'th'
+                ? (book.condition_note_th || book.condition_note)
+                : (book.condition_note || book.condition_note_th)
+              if (!note) return null
+              return (
+                <div
+                  className="mt-5 border border-sand p-4"
+                  style={{ background: '#f5f0e6' }}
+                >
+                  <p className="font-heading text-xs tracking-widest uppercase text-ink-muted mb-2">
+                    {t('conditionDetails')}
+                  </p>
+                  <p className="font-jost text-sm text-ink leading-relaxed whitespace-pre-line">
+                    {note}
+                  </p>
+                </div>
+              )
+            })()}
+            </div>
+
             {/* Estimated delivery */}
             <div
               className="mb-3 px-4 py-3 font-jost text-center"
               style={{ border: '1px solid #d6cdb8', fontSize: 12, color: '#6b5e48' }}
             >
-              📦 Get delivery by <span className="font-semibold">{estimatedDelivery}</span>
+              {t('dispatchUsually')}
             </div>
 
             <div className="mb-6 px-4 py-3 bg-parchment border border-sand text-xs text-ink-light font-jost">
@@ -689,7 +731,7 @@ export default function BookDetailClient({ book, relatedBooks = [] }: { book: Bo
                     <Link key={rb.id} href={`/book/${rb.id}`} className="group">
                       <div className="relative overflow-hidden border border-sand mb-1.5" style={{ aspectRatio: isTextile ? '4/5' : '2/3' }}>
                         <Image
-                          src={rb.image_url}
+                          src={thumbSrc(rb.image_url)}
                           alt={rb.title}
                           fill
                           className="object-cover group-hover:scale-105 transition-transform duration-300"
@@ -782,7 +824,7 @@ export default function BookDetailClient({ book, relatedBooks = [] }: { book: Bo
                   className={'relative w-12 h-12 shrink-0 border-2 overflow-hidden transition-all ' +
                     (i === activeImage ? 'border-white opacity-100' : 'border-white/30 opacity-60 hover:opacity-90')}
                 >
-                  <Image src={img} alt="" fill className="object-cover" sizes="48px" />
+                  <Image src={thumbSrc(img)} onError={event => { if (event.currentTarget.getAttribute('src') !== img) event.currentTarget.src = img }} alt="" fill className="object-cover" sizes="48px" />
                 </button>
               ))}
             </div>

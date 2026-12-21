@@ -1,8 +1,8 @@
-// Maps a stored display image URL to its thumbnail sibling produced by the
-// upload pipeline (<base>.webp -> <base>-thumb.webp). For any URL that is not
-// a processed .webp (legacy .jpg/.png, missing url), returns the input
-// unchanged so callers still get a working image.
+// Only processed storage WebPs have thumbnail siblings. Local assets and
+// legacy JPEGs remain valid until the reviewed backfill is applied.
 export function thumbSrc(url?: string | null): string {
   if (!url) return ''
-  return url.endsWith('.webp') ? url.replace(/\.webp$/, '-thumb.webp') : url
+  if (!url.includes('/storage/v1/object/public/book-images/')) return url
+  if (/-thumb\.webp(?=([?#]|$))/.test(url)) return url
+  return url.replace(/\.webp(?=([?#]|$))/, '-thumb.webp')
 }
