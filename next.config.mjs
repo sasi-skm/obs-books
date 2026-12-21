@@ -77,6 +77,14 @@ const nextConfig = {
           { key: 'Content-Security-Policy-Report-Only', value: csp },
         ],
       },
+      // Private pages carry order numbers / Stripe session ids in the URL
+      // (/checkout/success?session_id= shows the buyer's details). Never pass
+      // that URL on as a referrer, so the next page (and any tracker on it)
+      // cannot see it. Listed AFTER the catch-all so this value wins.
+      ...['/checkout/:path*', '/track/:path*', '/slip-upload/:path*', '/account/:path*', '/admin/:path*', '/login', '/signup', '/forgot-password', '/reset-password'].map(source => ({
+        source,
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      })),
     ]
   },
   async redirects() {

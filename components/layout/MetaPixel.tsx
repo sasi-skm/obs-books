@@ -10,21 +10,38 @@ const pixelId = process.env.NEXT_PUBLIC_META_PIXEL_ID
 // Meta attaches the full page URL to every event. Never send anything while
 // the URL could identify an order or a person:
 // - private pages (order numbers in the path, account, auth, admin);
-// - any page whose query holds a sensitive value. /checkout/success?session_id=
-//   renders the buyer's name, email and items to whoever has the URL, so the
-//   session id works as a bearer token. The success page must strip it from
-//   the URL (history.replaceState) before it fires Purchase.
+// - any page whose query has a key outside the SAFE_PARAM allowlist. Example:
+//   /checkout/success?session_id= renders the buyer's name, email and items to
+//   whoever has the URL, so the session id works as a bearer token. The success
+//   page must strip its query (history.replaceState) before it calls trackMeta.
 const PRIVATE_ROUTE = /^\/(admin|track|slip-upload|account|login|signup|forgot-password|reset-password|order)(\/|$)/
-const SENSITIVE_PARAMS = ['session_id', 'order', 'email', 'phone', 'token', 'code']
+// Allowlist, not a denylist: a page is trackable only if EVERY query key is
+// known to be harmless (ad-campaign tags and storefront filters).
+const SAFE_PARAM = /^(utm_[a-z0-9_]+|fbclid|gclid|ttclid|author|category|q|lang|sort|page)$/
 
 export function isPrivateLocation(pathname: string, search: string): boolean {
   if (PRIVATE_ROUTE.test(pathname)) return true
-  const params = new URLSearchParams(search)
-  return SENSITIVE_PARAMS.some(p => params.has(p))
+  return Array.from(new URLSearchParams(search).keys()).some(key => !SAFE_PARAM.test(key.toLowerCase()))
+}
+
+// Meta also sends document.referrer. If this page was reached by a full page
+// load from one of our private URLs, stay silent. (Private pages also send
+// Referrer-Policy: no-referrer, see next.config.mjs; this is the second guard.)
+function referrerIsPrivate(): boolean {
+  if (!document.referrer) return false
+  try {
+    const ref = new URL(document.referrer)
+    if (ref.origin !== window.location.origin) return false
+    return isPrivateLocation(ref.pathname, ref.search)
+  } catch {
+    return true
+  }
 }
 
 const currentIsPrivate = () =>
-  typeof window === 'undefined' || isPrivateLocation(window.location.pathname, window.location.search)
+  typeof window === 'undefined' ||
+  isPrivateLocation(window.location.pathname, window.location.search) ||
+  referrerIsPrivate()
 
 function ensurePixel(): Pixel | undefined {
   if (!pixelId || currentIsPrivate()) return
