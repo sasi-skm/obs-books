@@ -3,6 +3,7 @@
 import { useState, useRef } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
+import { adminFetch } from '@/lib/admin-fetch'
 
 interface CsvRow {
   title: string
@@ -155,6 +156,7 @@ export default function ImportPage() {
       }
     }
 
+    if (inserted > 0) await adminFetch('/api/admin/revalidate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ categories: Array.from(new Set(books.map(book => book.category))) }) })
     setResult({ inserted, failed })
     setImporting(false)
   }

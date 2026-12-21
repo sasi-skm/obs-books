@@ -21,7 +21,7 @@ export default function BookCard({
   ratingData?: { avg: number; count: number } | null
 }) {
   const rating = ratingData
-  const { addItem, removeItem, items } = useCart()
+  const { addItem, setIsOpen, items } = useCart()
   const { t } = useLang()
 
   const isSold = book.status === 'sold' || book.copies <= 0
@@ -49,8 +49,7 @@ export default function BookCard({
     e.stopPropagation()
     if (isSold) return
     if (inCart) {
-      items.filter(i => i.id.startsWith(book.id + '-') || i.id === book.id)
-        .forEach(i => removeItem(i.id))
+      setIsOpen(true)
     } else {
       const defaultCondition = hasConditionPrices
         ? Object.keys(book.condition_prices!)[0]

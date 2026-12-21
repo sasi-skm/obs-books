@@ -21,7 +21,7 @@ export default function EditorNoteSection() {
           color: 'rgba(44,36,24,0.45)',
           marginBottom: '32px',
         }}>
-          — {t('editorNoteEyebrow')} —
+          - {t('editorNoteEyebrow')} -
         </div>
 
         <blockquote style={{

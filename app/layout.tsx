@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import { getBooks } from '@/lib/books-data'
+import MetaPixel from '@/components/layout/MetaPixel'
 import { Cormorant_Garamond, Jost, Noto_Sans_Thai } from 'next/font/google'
 import './globals.css'
 import { LanguageProvider } from '@/components/layout/LanguageContext'
@@ -36,9 +38,6 @@ export const metadata: Metadata = {
   title: 'OBS Books - The Book Itself Is a Treasure',
   description: 'Curated vintage & used illustrated books - especially flowers & nature. Based in Bangkok, Thailand.',
   keywords: ['used books', 'vintage books', 'botanical books', 'illustrated books', 'Bangkok', 'Thailand', 'OBS Books'],
-  alternates: {
-    canonical: 'https://www.obsbooks.com',
-  },
   openGraph: {
     title: 'OBS Books - The Book Itself Is a Treasure',
     description: 'Curated vintage & used illustrated books - especially flowers & nature. Based in Bangkok, Thailand.',
@@ -47,7 +46,7 @@ export const metadata: Metadata = {
     siteName: 'OBS Books',
     images: [
       {
-        url: '/images/obs-display.jpg',
+        url: '/images/obs-share-1200x630.jpg',
         width: 1200,
         height: 630,
         alt: 'OBS Books - Vintage illustrated books collection',
@@ -59,7 +58,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'OBS Books - The Book Itself Is a Treasure',
     description: 'Curated vintage & used illustrated books - especially flowers & nature.',
-    images: ['/images/obs-display.jpg'],
+    images: ['/images/obs-share-1200x630.jpg'],
   },
   robots: {
     index: true,
@@ -68,11 +67,12 @@ export const metadata: Metadata = {
   },
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  const availableCategories = Array.from(new Set((await getBooks()).map(book => book.category)))
   return (
     <html lang="en" className={`${cormorant.variable} ${jost.variable} ${notoThai.variable}`}>
       <body className="font-body antialiased bg-cream text-ink">
@@ -80,11 +80,12 @@ export default function RootLayout({
         <LanguageProvider>
           <AuthProvider>
             <CartProvider>
-              <Nav />
+              <Nav availableCategories={availableCategories} />
               <CartDrawer />
               <main>{children}</main>
-              <Footer />
+              <Footer availableCategories={availableCategories} />
               <TawktoChat />
+              <MetaPixel />
             </CartProvider>
           </AuthProvider>
         </LanguageProvider>

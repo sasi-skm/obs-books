@@ -1,5 +1,6 @@
 'use client';
 
+import { thumbSrc } from '@/lib/image'
 import Image from 'next/image';
 import Link from 'next/link';
 import { useLang } from '@/components/layout/LanguageContext';
@@ -28,7 +29,7 @@ export default function FeaturedSection({ books }: FeaturedSectionProps) {
               color: 'rgba(44,36,24,0.5)',
               marginBottom: '18px',
             }}>
-              — {t('featEyebrow')} —
+              - {t('featEyebrow')} -
             </div>
 
             <h2 style={{
@@ -63,7 +64,7 @@ export default function FeaturedSection({ books }: FeaturedSectionProps) {
               letterSpacing: '0.05em',
               color: 'rgba(44,36,24,0.45)',
             }}>
-              — {t('featAttribution')}
+              - {t('featAttribution')}
             </div>
           </div>
 
@@ -114,7 +115,7 @@ export default function FeaturedSection({ books }: FeaturedSectionProps) {
                     background: '#e8e2d8',
                   }}>
                     <Image
-                      src={imageUrl}
+                      src={thumbSrc(imageUrl)} onError={event => { const image = event.currentTarget; const original = imageUrl; if (image.getAttribute('src') !== original) image.src = original }}
                       alt={book.title || ''}
                       fill
                       sizes="(max-width: 1024px) 176px, 280px"

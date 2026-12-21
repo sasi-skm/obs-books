@@ -17,16 +17,7 @@ export const metadata: Metadata = {
   },
 }
 
-export default async function ShopPage({
-  searchParams,
-}: {
-  searchParams: { author?: string }
-}) {
+export default async function ShopPage() {
   const books = await getBooks()
-  return (
-    <ShopClient
-      books={books}
-      initialAuthorFilter={searchParams.author}
-    />
-  )
+  return <ShopClient books={books} />
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useLang } from '@/components/layout/LanguageContext'
 
@@ -51,6 +51,8 @@ export default function GoogleAuthButton() {
   const { t } = useLang()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [embedded, setEmbedded] = useState<boolean | null>(null)
+  useEffect(() => { setEmbedded(/Instagram|FBAN|FBAV|Line\/|TikTok|musical_ly|BytedanceWebview/i.test(navigator.userAgent)) }, [])
 
   const handleClick = async () => {
     setError('')
@@ -72,6 +74,9 @@ export default function GoogleAuthButton() {
     // On success the browser is navigating away to Google, so the button is
     // deliberately left in its loading state.
   }
+
+  if (embedded === null) return null
+  if (embedded) return <p className="mb-6 font-jost text-xs text-ink-muted">{t('googleEmbeddedNotice')}</p>
 
   return (
     <div className="mb-6">

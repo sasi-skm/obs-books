@@ -1,5 +1,5 @@
 import { Metadata } from 'next'
-import { getBookById, getBooks } from '@/lib/books-data'
+import { getBookById, getBooks, getPublicBookIds } from '@/lib/books-data'
 import BookDetailClient from './BookDetailClient'
 import NotFound from '@/app/not-found'
 
@@ -87,3 +87,7 @@ export default async function BookPage({ params }: { params: { id: string } }) {
   )
 }
 
+
+export async function generateStaticParams() {
+  return getPublicBookIds()
+}

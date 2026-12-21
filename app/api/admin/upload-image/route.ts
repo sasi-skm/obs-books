@@ -21,8 +21,8 @@ export async function POST(req: NextRequest) {
     const rawBuffer = Buffer.from(await file.arrayBuffer())
 
     // Resize large images to max 1600px before watermarking for speed
-    const imageBuffer = await sharp(rawBuffer)
-      .resize(1600, null, { fit: 'inside', withoutEnlargement: true })
+    const imageBuffer = await sharp(rawBuffer, { failOn: 'none', limitInputPixels: 100000000 }).rotate()
+      .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
       .jpeg({ quality: 92 })
       .toBuffer()
 
@@ -63,18 +63,23 @@ export async function POST(req: NextRequest) {
         top: Math.round((imageHeight - info.height) / 2),
         left: Math.round((imageWidth - info.width) / 2),
       }])
-      .jpeg({ quality: 92 })
+      .webp({ quality: 80 })
       .toBuffer()
+
+    const thumbnail = await sharp(processed).resize({ width: 400, height: 400, fit: 'inside', withoutEnlargement: true }).webp({ quality: 72 }).toBuffer()
 
     // Upload to Supabase storage
     const prefix = bookId ? bookId + '-' : ''
-    const fileName = prefix + Date.now() + '-' + Math.random().toString(36).slice(2) + '.jpg'
+    const fileName = prefix + Date.now() + '-' + Math.random().toString(36).slice(2) + '.webp'
 
     const { error: uploadError } = await supabaseAdmin.storage
       .from('book-images')
-      .upload(fileName, processed, { contentType: 'image/jpeg' })
+      .upload(fileName, processed, { contentType: 'image/webp', cacheControl: '31536000' })
 
     if (uploadError) return NextResponse.json({ error: uploadError.message }, { status: 500 })
+
+    const { error: thumbError } = await supabaseAdmin.storage.from('book-images').upload(fileName.replace(/\.webp$/, '-thumb.webp'), thumbnail, { contentType: 'image/webp', cacheControl: '31536000' })
+    if (thumbError) return NextResponse.json({ error: thumbError.message }, { status: 500 })
 
     const { data: { publicUrl } } = supabaseAdmin.storage.from('book-images').getPublicUrl(fileName)
     return NextResponse.json({ url: publicUrl })

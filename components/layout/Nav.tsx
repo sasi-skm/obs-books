@@ -7,9 +7,10 @@ import { useLang } from './LanguageContext'
 import { useCart } from '../cart/CartContext'
 import { useAuth } from '@/lib/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { CATEGORIES, getCategoryName } from '@/lib/translations'
 
 
-export default function Nav() {
+export default function Nav({ availableCategories }: { availableCategories: string[] }) {
   const pathname = usePathname()
   const router = useRouter()
   const { lang, setLang, t } = useLang()
@@ -97,7 +98,7 @@ export default function Nav() {
           <div className="flex items-center justify-end gap-5">
 
             {/* About */}
-            <Link href="/#about" style={linkStyle} className="hover:text-moss transition-colors">
+            <Link href="/about" style={linkStyle} className="hover:text-moss transition-colors">
               {t('navAbout')}
             </Link>
 
@@ -227,9 +228,9 @@ export default function Nav() {
           >
             {[
               { href: '/shop', label: t('navShop') },
-              { href: '/#categories', label: t('nCategories') },
+              ...CATEGORIES.filter(cat => availableCategories.includes(cat.id) && cat.id !== 'embroidery-fabric').map(cat => ({ href: `/category/${cat.id}`, label: getCategoryName(cat, lang) })),
               { href: '/#featured', label: t('nFeatured') },
-              { href: '/#about', label: t('navAbout') },
+              { href: '/about', label: t('navAbout') },
             ].map(item => (
               <Link
                 key={item.href}

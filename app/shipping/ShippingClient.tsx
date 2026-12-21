@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useLang } from '@/components/layout/LanguageContext'
 import Link from 'next/link'
 import { SUPPORTED_COUNTRIES, getShippingRate, DEFAULT_BOOK_WEIGHT } from '@/lib/shipping'
 
@@ -37,6 +38,7 @@ function FAQItem({ q, a }: { q: string; a: string }) {
 }
 
 export default function ShippingClient() {
+  const { t } = useLang()
   const [country, setCountry] = useState('US')
   const [books, setBooks] = useState(1)
 
@@ -58,6 +60,8 @@ export default function ShippingClient() {
           We ship worldwide via DHL Express. Every order is carefully packed and sent with full tracking — so your books arrive safely, wherever you are.
         </p>
       </section>
+
+      <p className="max-w-[860px] mx-auto px-6 pt-6 text-sm text-ink-light">{t('dispatchTH')}</p>
 
       {/* Main content */}
       <div className="max-w-[860px] mx-auto px-6 py-16 space-y-20">

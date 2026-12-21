@@ -1,5 +1,6 @@
 'use client'
 
+import { thumbSrc } from '@/lib/image'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -77,7 +78,7 @@ export default function CartDrawer() {
                 <div key={item.id} className="flex gap-3 py-3 border-b border-line">
                   <div className="w-14 h-14 flex-shrink-0 relative">
                     <Image
-                      src={item.image_url}
+                      src={thumbSrc(item.image_url)} onError={event => { const image = event.currentTarget; const original = item.image_url; if (image.getAttribute('src') !== original) image.src = original }}
                       alt={item.title}
                       fill
                       className="object-cover"

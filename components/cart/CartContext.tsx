@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { trackMeta } from '@/components/layout/MetaPixel'
 import { CartItem } from '@/types'
 
 interface CartContextType {
@@ -42,6 +43,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items, mounted])
 
   const addItem = (item: CartItem) => {
+    trackMeta('AddToCart', { content_ids: [item.bookId], content_type: 'product', value: item.price * (item.quantity || 1), currency: 'THB', num_items: item.quantity || 1 })
     setItems(prev => {
       const existing = prev.find(i => i.id === item.id)
       if (existing) {

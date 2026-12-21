@@ -61,11 +61,11 @@ export default function ContactSection() {
       <div className="text-center mb-10">
         <p className="font-jost text-[11px] uppercase tracking-widest text-ink-muted mb-2">Bangkok, Thailand</p>
         <h2 className="font-cormorant text-[clamp(1.6rem,3vw,2.3rem)] font-normal text-ink">{t('findUsTitle')}</h2>
-        <p className="font-jost text-[11px] text-ink-muted tracking-[0.3em] my-3 select-none">— ✦ —</p>
+        <p className="font-jost text-[11px] text-ink-muted tracking-[0.3em] my-3 select-none">- ✦ -</p>
         <p className="font-jost text-sm text-ink-muted max-w-[480px] mx-auto mt-2">{t('findUsSub')}</p>
       </div>
 
-      {/* Social cards — 2x2 grid */}
+      {/* Social cards - 2x2 grid */}
       <div className="max-w-[600px] mx-auto grid grid-cols-2 gap-4 mb-4">
         {SOCIALS.map(s => (
           <a
@@ -93,7 +93,7 @@ export default function ContactSection() {
         </a>
       </div>
 
-      {/* Track Order — full width */}
+      {/* Track Order - full width */}
       <div className="max-w-[600px] mx-auto">
         <Link
           href="/track"

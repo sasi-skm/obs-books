@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-server'
 import { rateLimit } from '@/lib/rate-limit'
 
+export const runtime = 'nodejs'
+export const maxDuration = 30
+
 async function getAuthUser(req: NextRequest) {
   try {
     let token: string | null = null
@@ -90,7 +93,7 @@ export async function POST(req: NextRequest) {
 
         try {
           const sharp = (await import('sharp')).default
-          const pipeline = sharp(inputBuffer).rotate() // auto-orient from EXIF (critical for iPhone/HEIC)
+          const pipeline = sharp(inputBuffer, { failOn: 'none', limitInputPixels: 100000000 }).rotate() // auto-orient from EXIF (critical for iPhone/HEIC)
           displayBuffer = await pipeline.clone()
             .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
             .webp({ quality: 80 })
@@ -136,7 +139,7 @@ export async function POST(req: NextRequest) {
           .from(bucket)
           .getPublicUrl(fileName)
 
-        return NextResponse.json({ url: publicUrl })
+        return NextResponse.json({ url: publicUrl, unresized: true })
       }
 
       // ---------------------------------------------------------------

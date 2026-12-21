@@ -1,22 +1,27 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { Suspense } from 'react'
 import { Book } from '@/types'
 import { CATEGORIES, getCategoryName } from '@/lib/translations'
 import { useLang } from '@/components/layout/LanguageContext'
 import BookGrid from '@/components/storefront/BookGrid'
 
-export default function ShopClient({
-  books,
-  initialAuthorFilter,
-}: {
-  books: Book[]
-  initialAuthorFilter?: string
-}) {
+function QueryFilters({ onAuthor, onQuery }: { onAuthor: (value: string) => void; onQuery: (value: string) => void }) {
+  const searchParams = useSearchParams()
+  const author = searchParams.get('author') || ''
+  const query = searchParams.get('q') || ''
+  useEffect(() => { onAuthor(author) }, [author, onAuthor])
+  useEffect(() => { onQuery(query) }, [query, onQuery])
+  return null
+}
+
+export default function ShopClient({ books }: { books: Book[] }) {
   const { lang, t } = useLang()
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
-  const [authorFilter, setAuthorFilter] = useState(initialAuthorFilter || '')
+  const [authorFilter, setAuthorFilter] = useState('')
 
   // If the server rendered an empty grid (Supabase was slow or in cold start
   // when the page was built), automatically retry the RSC fetch after 6s so
@@ -55,6 +60,7 @@ export default function ShopClient({
 
   return (
     <div className="pt-28 pb-16 px-6">
+      <Suspense fallback={null}><QueryFilters onAuthor={setAuthorFilter} onQuery={setSearchQuery} /></Suspense>
       <div className="text-center mb-10">
         {authorFilter ? (
           <>
@@ -89,7 +95,7 @@ export default function ShopClient({
             >
               {t('allCategories')}
             </button>
-            {CATEGORIES.map(cat => (
+            {CATEGORIES.filter(cat => books.some(book => book.category === cat.id)).map(cat => (
               <button
                 key={cat.id}
                 onClick={() => setSelectedCategory(cat.id)}
