@@ -80,7 +80,7 @@ export default function SignupPage() {
               value={form.fullName}
               onChange={e => setForm({ ...form, fullName: e.target.value })}
               required
-              className="w-full px-3 py-2.5 border border-sand bg-parchment font-jost text-sm text-ink outline-none focus:border-moss transition-colors"
+              className="w-full px-3 py-2.5 border border-sand bg-parchment font-jost text-base sm:text-sm text-ink outline-none focus:border-moss transition-colors"
             />
           </div>
           <div className="mb-4">
@@ -101,7 +101,7 @@ export default function SignupPage() {
               value={form.email}
               onChange={e => setForm({ ...form, email: e.target.value })}
               required
-              className="w-full px-3 py-2.5 border border-sand bg-parchment font-jost text-sm text-ink outline-none focus:border-moss transition-colors"
+              className="w-full px-3 py-2.5 border border-sand bg-parchment font-jost text-base sm:text-sm text-ink outline-none focus:border-moss transition-colors"
             />
           </div>
           <div className="mb-4">
@@ -113,7 +113,7 @@ export default function SignupPage() {
               value={form.password}
               onChange={e => setForm({ ...form, password: e.target.value })}
               required
-              className="w-full px-3 py-2.5 border border-sand bg-parchment font-jost text-sm text-ink outline-none focus:border-moss transition-colors"
+              className="w-full px-3 py-2.5 border border-sand bg-parchment font-jost text-base sm:text-sm text-ink outline-none focus:border-moss transition-colors"
             />
           </div>
           <div className="mb-5">
@@ -125,7 +125,7 @@ export default function SignupPage() {
               value={form.confirm}
               onChange={e => setForm({ ...form, confirm: e.target.value })}
               required
-              className="w-full px-3 py-2.5 border border-sand bg-parchment font-jost text-sm text-ink outline-none focus:border-moss transition-colors"
+              className="w-full px-3 py-2.5 border border-sand bg-parchment font-jost text-base sm:text-sm text-ink outline-none focus:border-moss transition-colors"
             />
           </div>
 

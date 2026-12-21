@@ -62,7 +62,7 @@ export default function LoginPage() {
               value={email}
               onChange={e => setEmail(e.target.value)}
               required
-              className="w-full px-3 py-2.5 border border-sand bg-parchment font-jost text-sm text-ink outline-none focus:border-moss transition-colors"
+              className="w-full px-3 py-2.5 border border-sand bg-parchment font-jost text-base sm:text-sm text-ink outline-none focus:border-moss transition-colors"
             />
           </div>
           <div className="mb-5">
@@ -74,7 +74,7 @@ export default function LoginPage() {
               value={password}
               onChange={e => setPassword(e.target.value)}
               required
-              className="w-full px-3 py-2.5 border border-sand bg-parchment font-jost text-sm text-ink outline-none focus:border-moss transition-colors"
+              className="w-full px-3 py-2.5 border border-sand bg-parchment font-jost text-base sm:text-sm text-ink outline-none focus:border-moss transition-colors"
             />
           </div>
 
